@@ -737,6 +737,7 @@ mod tests {
             "docs/decisions/0001-record-decisions.md",
             ".gitignore",
             ".editorconfig",
+            ".gitattributes",
             ".github/ISSUE_TEMPLATE/grievance.yml",
             ".github/ISSUE_TEMPLATE/petition.yml",
             ".github/ISSUE_TEMPLATE/writ.yml",
@@ -788,15 +789,19 @@ mod tests {
         );
     }
 
-    /// Quickening uses the same `.github/` files it writes, so they can't drift apart.
+    /// Quickening uses the same `.github/` files and `.gitattributes` it writes, so they can't
+    /// drift apart.
     #[test]
-    fn quickenings_own_github_files_match_what_it_generates() {
+    fn quickenings_own_shared_files_match_what_it_generates() {
         let Ok(Cli::New(options)) = parse(&args(&["new", "quickening", "--kind", "rust"])) else {
             panic!("`new quickening --kind rust` should parse");
         };
         let files = render("rust", &test_vars(&options)).unwrap();
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let generated: Vec<_> = files.keys().filter(|p| p.starts_with(".github/")).collect();
+        let generated: Vec<_> = files
+            .keys()
+            .filter(|p| p.starts_with(".github/") || *p == ".gitattributes")
+            .collect();
         assert!(!generated.is_empty());
         for path in generated {
             let own = fs::read_to_string(root.join(path))
