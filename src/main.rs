@@ -66,6 +66,9 @@ enum Error {
         detail: String,
         git_pending: bool,
     },
+    ClockBeforeEpoch {
+        seconds: u64,
+    },
 }
 
 impl fmt::Display for Error {
@@ -97,6 +100,12 @@ impl fmt::Display for Error {
                 "Template {file} contains {marker}, which nothing fills, so nothing was written.\n\
                  This is a bug in Quickening's templates; please report it. \
                  (A template writes `{{{{{{{{` for a literal `{{{{`.)"
+            ),
+            Error::ClockBeforeEpoch { seconds } => write!(
+                f,
+                "The system clock is set {seconds} seconds before 1970-01-01, so today's date \
+                 for ADR-0001 can't be worked out, and nothing was written.\n\
+                 Set the system clock to the right date, then run the command again."
             ),
             Error::Lockfile {
                 path,
@@ -287,13 +296,18 @@ fn validate(options: &Options) -> Result<(), Error> {
     Ok(())
 }
 
-/// Today's date as YYYY-MM-DD in UTC, from the system clock.
-fn today() -> String {
-    let seconds = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_secs())
-        .unwrap_or(0);
-    civil_date(seconds / 86_400)
+/// The date at `now` as YYYY-MM-DD in UTC.
+///
+/// The date is UTC, not local: the standard library can't read the local time zone, and a
+/// time zone crate would be Quickening's first dependency. So a project created in the
+/// evening west of UTC is dated the next day, as the ADR template's Date line says.
+fn utc_date(now: std::time::SystemTime) -> Result<String, Error> {
+    match now.duration_since(std::time::UNIX_EPOCH) {
+        Ok(elapsed) => Ok(civil_date(elapsed.as_secs() / 86_400)),
+        Err(before) => Err(Error::ClockBeforeEpoch {
+            seconds: before.duration().as_secs(),
+        }),
+    }
 }
 
 /// Converts days since 1970-01-01 to a calendar date (Howard Hinnant's algorithm).
@@ -423,7 +437,7 @@ fn derived_display_name(name: &str) -> String {
         .unwrap_or_default()
 }
 
-fn variables(options: &Options) -> BTreeMap<&'static str, String> {
+fn variables(options: &Options, date: &str) -> BTreeMap<&'static str, String> {
     let undecided = |value: &Option<String>| value.clone().unwrap_or_else(|| UNDECIDED.to_string());
     let display_name = options
         .display_name
@@ -447,7 +461,7 @@ fn variables(options: &Options) -> BTreeMap<&'static str, String> {
         }),
     );
     vars.insert("display_name", display_name);
-    vars.insert("date", today());
+    vars.insert("date", date.to_string());
 
     if options.kind == "rust" {
         vars.insert("rust_toolchain", RUST_TOOLCHAIN.to_string());
@@ -533,7 +547,7 @@ fn generate_lockfile(root: &Path, git_pending: bool) -> Result<(), Error> {
 }
 
 fn create(options: &Options) -> Result<(), Error> {
-    let vars = variables(options);
+    let vars = variables(options, &utc_date(std::time::SystemTime::now())?);
     let mut notes: Vec<String> = Vec::new();
     let files = render(&options.kind, &vars)?;
     let root = options
@@ -613,6 +627,11 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
 
+    /// Variables for tests, with a fixed date so tests never depend on the clock.
+    fn test_vars(options: &Options) -> BTreeMap<&'static str, String> {
+        variables(options, "2026-12-13")
+    }
+
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
     }
@@ -636,7 +655,7 @@ mod tests {
     #[test]
     fn every_kind_renders_with_no_unfilled_markers() {
         for (kind, _) in KINDS {
-            let vars = variables(&options(kind));
+            let vars = test_vars(&options(kind));
             let files = render(kind, &vars).unwrap_or_else(|e| panic!("{kind}: {e}"));
             for (path, content) in &files {
                 assert!(
@@ -649,7 +668,7 @@ mod tests {
 
     #[test]
     fn base_has_the_shared_files() {
-        let vars = variables(&options("base"));
+        let vars = test_vars(&options("base"));
         let files = render("base", &vars).unwrap();
         for path in [
             "AGENTS.md",
@@ -676,7 +695,7 @@ mod tests {
 
     #[test]
     fn issue_forms_have_their_name_title_and_label() {
-        let vars = variables(&options("base"));
+        let vars = test_vars(&options("base"));
         let files = render("base", &vars).unwrap();
         for (form, name, label) in [
             ("grievance", "Grievance (bug report)", Some("bug")),
@@ -716,7 +735,7 @@ mod tests {
         let Ok(Cli::New(options)) = parse(&args(&["new", "quickening", "--kind", "rust"])) else {
             panic!("`new quickening --kind rust` should parse");
         };
-        let files = render("rust", &variables(&options)).unwrap();
+        let files = render("rust", &test_vars(&options)).unwrap();
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let generated: Vec<_> = files.keys().filter(|p| p.starts_with(".github/")).collect();
         assert!(!generated.is_empty());
@@ -732,7 +751,7 @@ mod tests {
 
     #[test]
     fn kinds_layer_on_top_of_base() {
-        let vars = variables(&options("rust"));
+        let vars = test_vars(&options("rust"));
         let files = render("rust", &vars).unwrap();
         assert!(files[".gitignore"].contains(".env") && files[".gitignore"].contains("/target/"));
         assert!(files[".editorconfig"].contains("[*.rs]"));
@@ -740,7 +759,7 @@ mod tests {
         assert!(!files["AGENTS.md"].contains("Write the commands that run every check"));
         assert!(files.contains_key("Cargo.toml") && files.contains_key("src/main.rs"));
 
-        let vars = variables(&options("typescript"));
+        let vars = test_vars(&options("typescript"));
         let files = render("typescript", &vars).unwrap();
         assert!(files[".gitignore"].contains("node_modules/"));
         assert!(
@@ -752,7 +771,7 @@ mod tests {
 
     #[test]
     fn values_reach_the_brand_guide() {
-        let vars = variables(&options("base"));
+        let vars = test_vars(&options("base"));
         let files = render("base", &vars).unwrap();
         assert!(files[".assets/BRAND.md"].contains("| **Room** | *the nursery* |"));
         assert!(files[".assets/BRAND.md"].contains("| **Hook** | _to be decided_ |"));
@@ -762,7 +781,7 @@ mod tests {
     fn theme_rules_link_to_the_owners_master_guide() {
         let mut options = options("base");
         options.owner = "someone".into();
-        let vars = variables(&options);
+        let vars = test_vars(&options);
         let files = render("base", &vars).unwrap();
         let link = "https://github.com/someone/someone/blob/main/.assets/BRAND.md#theme-rules";
         for path in ["AGENTS.md", ".assets/BRAND.md"] {
@@ -800,12 +819,12 @@ mod tests {
 
     #[test]
     fn repo_defaults_to_the_name_and_is_validated() {
-        assert_eq!(variables(&options("base"))["repo"], "sample");
+        assert_eq!(test_vars(&options("base"))["repo"], "sample");
 
         let Ok(Cli::New(options)) = parse(&args(&["new", "sample", "--repo", "sample-mcp"])) else {
             panic!("--repo sample-mcp should be accepted");
         };
-        let vars = variables(&options);
+        let vars = test_vars(&options);
         assert_eq!(vars["repo"], "sample-mcp");
         let files = render("base", &vars).unwrap();
         assert!(
@@ -835,7 +854,7 @@ mod tests {
                 let Ok(Cli::New(options)) = parse(&args(&list)) else {
                     panic!("{list:?} should parse");
                 };
-                let files = render(kind, &variables(&options)).unwrap();
+                let files = render(kind, &test_vars(&options)).unwrap();
                 let brand = &files[".assets/BRAND.md"];
                 assert!(
                     brand.starts_with(&format!("# {display} brand guide\n")),
@@ -1006,7 +1025,7 @@ mod tests {
             layout::pinned_release(include_str!("../rust-toolchain.toml")).unwrap(),
             (RUST_TOOLCHAIN.to_string(), RUST_VERSION.to_string())
         );
-        let files = render("rust", &variables(&options("rust"))).unwrap();
+        let files = render("rust", &test_vars(&options("rust"))).unwrap();
         assert!(
             files["rust-toolchain.toml"].contains(&format!("channel = \"{RUST_TOOLCHAIN}\"\n"))
         );
@@ -1016,7 +1035,7 @@ mod tests {
             ("rust", &["cargo", "rust-toolchain"][..]),
             ("typescript", &["npm"][..]),
         ] {
-            let files = render(kind, &variables(&options(kind))).unwrap();
+            let files = render(kind, &test_vars(&options(kind))).unwrap();
             let Some(dependabot) = files.get(".github/dependabot.yml") else {
                 assert!(ecosystems.is_empty(), "{kind} has no dependabot.yml");
                 continue;
@@ -1058,7 +1077,7 @@ mod tests {
     fn a_new_rust_project_gets_a_lockfile() {
         let root = std::env::temp_dir().join(format!("quickening-lockfile-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let files = render("rust", &variables(&options("rust"))).unwrap();
+        let files = render("rust", &test_vars(&options("rust"))).unwrap();
         write_files(&root, &files).unwrap();
         generate_lockfile(&root, false).unwrap();
         let lock = fs::read_to_string(root.join("Cargo.lock")).unwrap();
@@ -1105,6 +1124,31 @@ mod tests {
     }
 
     #[test]
+    fn dates_are_utc_and_a_clock_before_1970_is_refused() {
+        use std::time::{Duration, UNIX_EPOCH};
+        let at = |seconds: u64| UNIX_EPOCH + Duration::from_secs(seconds);
+        assert_eq!(utc_date(UNIX_EPOCH).unwrap(), "1970-01-01");
+        // 2026-12-13 23:59:59 UTC is still the 13th; one second later is the 14th.
+        assert_eq!(
+            utc_date(at(20_800 * 86_400 + 86_399)).unwrap(),
+            "2026-12-13"
+        );
+        assert_eq!(utc_date(at(20_801 * 86_400)).unwrap(), "2026-12-14");
+
+        let error = utc_date(UNIX_EPOCH - Duration::from_secs(90)).unwrap_err();
+        assert!(
+            matches!(error, Error::ClockBeforeEpoch { seconds: 90 }),
+            "{error:?}"
+        );
+        assert!(error.to_string().contains("Set the system clock"));
+
+        let files = render("base", &test_vars(&options("base"))).unwrap();
+        assert!(
+            files["docs/decisions/0001-record-decisions.md"].contains("**Date:** 2026-12-13\n")
+        );
+    }
+
+    #[test]
     fn civil_dates_are_right() {
         assert_eq!(civil_date(0), "1970-01-01");
         assert_eq!(civil_date(11_016), "2000-02-29");
@@ -1115,7 +1159,7 @@ mod tests {
     fn writes_into_a_new_directory_and_refuses_a_full_one() {
         let root = std::env::temp_dir().join(format!("quickening-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let vars = variables(&options("base"));
+        let vars = test_vars(&options("base"));
         let files = render("base", &vars).unwrap();
         write_files(&root, &files).unwrap();
         assert!(root.join(".assets/BRAND.md").is_file());
