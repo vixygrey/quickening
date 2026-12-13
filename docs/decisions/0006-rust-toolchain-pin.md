@@ -1,6 +1,6 @@
 # ADR-0006: New Rust projects start on Quickening's pinned Rust release, and Dependabot keeps every pin current
 
-**Status:** Accepted
+**Status:** Accepted, amended by [ADR-0007](0007-rust-lockfile.md)
 **Date:** 2026-12-13
 **Refs:** [#3](https://github.com/vixygrey/quickening/issues/3)
 

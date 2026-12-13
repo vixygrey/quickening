@@ -49,9 +49,23 @@ Options for `new`:
 enum Error {
     Usage(String),
     NotEmpty(PathBuf),
-    Io { path: PathBuf, source: io::Error },
-    GitInit { path: PathBuf, detail: String },
-    Unfilled { file: String, marker: String },
+    Io {
+        path: PathBuf,
+        source: io::Error,
+    },
+    GitInit {
+        path: PathBuf,
+        detail: String,
+    },
+    Unfilled {
+        file: String,
+        marker: String,
+    },
+    Lockfile {
+        path: PathBuf,
+        detail: String,
+        git_pending: bool,
+    },
 }
 
 impl fmt::Display for Error {
@@ -84,6 +98,24 @@ impl fmt::Display for Error {
                  This is a bug in Quickening's templates; please report it. \
                  (A template writes `{{{{{{{{` for a literal `{{{{`.)"
             ),
+            Error::Lockfile {
+                path,
+                detail,
+                git_pending,
+            } => {
+                write!(
+                    f,
+                    "The files were written to {}, but `cargo generate-lockfile --offline` failed: {detail}\n\
+                     If Rust {RUST_TOOLCHAIN} isn't installed, install it with \
+                     `rustup toolchain install {RUST_TOOLCHAIN}`. Then run \
+                     `cargo generate-lockfile --offline` there",
+                    path.display()
+                )?;
+                if *git_pending {
+                    write!(f, ", followed by `git init -b main`")?;
+                }
+                write!(f, ".")
+            }
         }
     }
 }
@@ -458,6 +490,39 @@ fn git_init(root: &Path) -> Result<(), Error> {
     }
 }
 
+/// Writes `Cargo.lock` for a new Rust project, so its `--locked` checks pass (ADR-0007).
+///
+/// `--offline` keeps Cargo from reaching the network, and `RUSTUP_AUTO_INSTALL=0` keeps
+/// rustup from downloading the pinned release; if it isn't installed, this fails instead.
+fn generate_lockfile(root: &Path, git_pending: bool) -> Result<(), Error> {
+    let failure = |detail: String| Error::Lockfile {
+        path: root.to_path_buf(),
+        detail,
+        git_pending,
+    };
+    let output = match Command::new("cargo")
+        .args(["generate-lockfile", "--offline"])
+        .env("RUSTUP_AUTO_INSTALL", "0")
+        .current_dir(root)
+        .output()
+    {
+        Ok(output) => output,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return Err(failure(
+                "`cargo` isn't installed or isn't on PATH. Install Rust with rustup (https://rustup.rs).".into(),
+            ));
+        }
+        Err(e) => return Err(failure(e.to_string())),
+    };
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(failure(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        ))
+    }
+}
+
 fn create(options: &Options) -> Result<(), Error> {
     let vars = variables(options);
     let mut notes: Vec<String> = Vec::new();
@@ -468,6 +533,12 @@ fn create(options: &Options) -> Result<(), Error> {
         .unwrap_or_else(|| PathBuf::from(&options.name));
 
     write_files(&root, &files)?;
+    let mut written: Vec<&str> = files.keys().map(String::as_str).collect();
+    if options.kind == "rust" {
+        generate_lockfile(&root, options.git)?;
+        written.push("Cargo.lock");
+        written.sort_unstable();
+    }
     if options.git {
         git_init(&root)?;
     }
@@ -490,9 +561,9 @@ fn create(options: &Options) -> Result<(), Error> {
         options.name,
         options.kind,
         root.display(),
-        files.len()
+        written.len()
     );
-    for file in files.keys() {
+    for file in written {
         println!("  {file}");
     }
     if !notes.is_empty() {
@@ -968,6 +1039,36 @@ mod tests {
         }
         assert!(layout::pinned_release("[toolchain]\n").is_err());
         assert!(layout::pinned_release("channel = \"1.1.1\"\nchannel = \"1.1.2\"\n").is_err());
+    }
+
+    #[test]
+    fn a_new_rust_project_gets_a_lockfile() {
+        let root = std::env::temp_dir().join(format!("quickening-lockfile-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let files = render("rust", &variables(&options("rust"))).unwrap();
+        write_files(&root, &files).unwrap();
+        generate_lockfile(&root, false).unwrap();
+        let lock = fs::read_to_string(root.join("Cargo.lock")).unwrap();
+        assert!(lock.contains("name = \"sample\""), "{lock}");
+
+        fs::write(root.join("Cargo.toml"), "not toml [").unwrap();
+        let error = generate_lockfile(&root, true).unwrap_err();
+        assert!(
+            matches!(
+                error,
+                Error::Lockfile {
+                    git_pending: true,
+                    ..
+                }
+            ),
+            "{error:?}"
+        );
+        let message = error.to_string();
+        assert!(
+            message.contains("rustup toolchain install") && message.contains("git init -b main"),
+            "{message}"
+        );
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
