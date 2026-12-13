@@ -22,6 +22,7 @@ Quickening the tool scaffolds a new project with the conventions every room on t
 | `AGENTS.md` | General guidance for AI coding agents: writing style, a link to the estate's theme rules, "do it right the first time", issue-first trunk-based git, atomic Conventional Commits, and the checks to run |
 | `.assets/BRAND.md` | A starter brand guide: name, room, glyph, hook, motif, and asset slots, pointing to the estate's master guide for palette and type |
 | `docs/decisions/` | A decision record index, a template, and ADR-0001 |
+| `.github/` | Issue forms (Grievance for bug reports, Petition for feature requests, Writ for planned work), a private security-report link, and a pull request template |
 | `.gitignore`, `.editorconfig` | Shared defaults, plus additions for the project's language |
 
 Each kind adds its own files:
@@ -47,6 +48,7 @@ quickening new hedgewitch --kind rust \
 | `--glyph`, `--room`, `--hook` | The project's place on the estate. Anything left out is marked "to be decided" in the brand guide |
 | `--description` | One or two sentences for `AGENTS.md` |
 | `--owner` | GitHub owner for links (default `vixygrey`) |
+| `--repo` | GitHub repository name for links, when it differs from the project name (default `<name>`) |
 | `--into` | Target directory (default `./<name>`) |
 | `--no-git` | Skip `git init` |
 

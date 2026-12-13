@@ -43,6 +43,8 @@ Options for `new`:
   --hook <text>          A short line under the name
   --description <text>   One or two sentences on what the project is
   --owner <owner>        GitHub owner for links (default: vixygrey)
+  --repo <repo>          GitHub repository name for links, when it differs
+                         from the project name (default: <name>)
   --into <dir>           Where to create the project (default: ./<name>)
   --no-git               Don't run `git init`
 ";
@@ -100,7 +102,7 @@ enum Cli {
     Help,
     Version,
     Kinds,
-    New(Options),
+    New(Box<Options>),
 }
 
 #[derive(Debug, PartialEq)]
@@ -112,6 +114,7 @@ struct Options {
     hook: Option<String>,
     description: Option<String>,
     owner: String,
+    repo: Option<String>,
     into: Option<PathBuf>,
     git: bool,
 }
@@ -137,6 +140,7 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
         hook: None,
         description: None,
         owner: DEFAULT_OWNER.into(),
+        repo: None,
         into: None,
         git: true,
     };
@@ -155,6 +159,7 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
             "--hook" => options.hook = Some(value("--hook")?),
             "--description" => options.description = Some(value("--description")?),
             "--owner" => options.owner = value("--owner")?,
+            "--repo" => options.repo = Some(value("--repo")?),
             "--into" => options.into = Some(PathBuf::from(value("--into")?)),
             "--no-git" => options.git = false,
             flag if flag.starts_with('-') => {
@@ -172,7 +177,7 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
 
     options.name = name.ok_or_else(|| Error::Usage("`new` needs a project name.".into()))?;
     validate(&options)?;
-    Ok(Cli::New(options))
+    Ok(Cli::New(Box::new(options)))
 }
 
 fn validate(options: &Options) -> Result<(), Error> {
@@ -207,6 +212,21 @@ fn validate(options: &Options) -> Result<(), Error> {
             "`{}` isn't a valid GitHub owner. Use letters, digits, and hyphens.",
             options.owner
         )));
+    }
+
+    if let Some(repo) = &options.repo {
+        let repo_ok = (1..=100).contains(&repo.len())
+            && repo != "."
+            && repo != ".."
+            && repo
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+        if !repo_ok {
+            return Err(Error::Usage(format!(
+                "`{repo}` isn't a valid GitHub repository name. \
+                 Use up to 100 letters, digits, hyphens, underscores, and dots."
+            )));
+        }
     }
 
     let texts = [
@@ -346,6 +366,10 @@ fn variables(options: &Options) -> Result<BTreeMap<&'static str, String>, Error>
     let mut vars = BTreeMap::new();
     vars.insert("name", options.name.clone());
     vars.insert("owner", options.owner.clone());
+    vars.insert(
+        "repo",
+        options.repo.clone().unwrap_or_else(|| options.name.clone()),
+    );
     vars.insert("glyph", undecided(&options.glyph));
     vars.insert("room", undecided(&options.room));
     vars.insert("hook", undecided(&options.hook));
@@ -497,7 +521,7 @@ mod tests {
             "--room",
             "the nursery",
         ])) {
-            Ok(Cli::New(options)) => options,
+            Ok(Cli::New(options)) => *options,
             other => panic!("expected new, got {other:?}"),
         }
     }
@@ -528,6 +552,11 @@ mod tests {
             "docs/decisions/0001-record-decisions.md",
             ".gitignore",
             ".editorconfig",
+            ".github/ISSUE_TEMPLATE/grievance.yml",
+            ".github/ISSUE_TEMPLATE/petition.yml",
+            ".github/ISSUE_TEMPLATE/writ.yml",
+            ".github/ISSUE_TEMPLATE/config.yml",
+            ".github/pull_request_template.md",
         ] {
             assert!(files.contains_key(path), "missing {path}");
         }
@@ -536,6 +565,62 @@ mod tests {
                 .keys()
                 .any(|p| p.contains("dot-") || p.contains("_fragments") || p.ends_with(".append"))
         );
+    }
+
+    #[test]
+    fn issue_forms_have_their_name_title_and_label() {
+        let vars = variables(&options("base")).unwrap();
+        let files = render("base", &vars).unwrap();
+        for (form, name, label) in [
+            ("grievance", "Grievance (bug report)", Some("bug")),
+            (
+                "petition",
+                "Petition (feature request)",
+                Some("enhancement"),
+            ),
+            ("writ", "Writ (planned work)", None),
+        ] {
+            let content = &files[&format!(".github/ISSUE_TEMPLATE/{form}.yml")];
+            assert!(content.starts_with(&format!("name: {name}\n")), "{form}");
+            assert!(content.contains("\ndescription: "), "{form}");
+            assert!(
+                content.contains(&format!("\ntitle: \"{form}: \"\n")),
+                "{form}"
+            );
+            assert!(content.contains("\nbody:\n"), "{form}");
+            match label {
+                Some(label) => {
+                    assert!(
+                        content.contains(&format!("\nlabels: [\"{label}\"]\n")),
+                        "{form}"
+                    );
+                }
+                None => assert!(!content.contains("\nlabels:"), "{form}"),
+            }
+        }
+        assert!(
+            files[".github/ISSUE_TEMPLATE/config.yml"].starts_with("blank_issues_enabled: false\n")
+        );
+    }
+
+    /// Quickening uses the same `.github/` files it writes, so they can't drift apart.
+    #[test]
+    fn quickenings_own_github_files_match_what_it_generates() {
+        let Ok(Cli::New(options)) = parse(&args(&["new", "quickening"])) else {
+            panic!("`new quickening` should parse");
+        };
+        let files = render("base", &variables(&options).unwrap()).unwrap();
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let generated: Vec<_> = files.keys().filter(|p| p.starts_with(".github/")).collect();
+        assert!(!generated.is_empty());
+        for path in generated {
+            let own = fs::read_to_string(root.join(path))
+                .unwrap_or_else(|e| panic!("Quickening's own {path}: {e}"));
+            assert_eq!(
+                own, files[path],
+                "Quickening's own {path} differs from the template"
+            );
+        }
     }
 
     #[test]
@@ -600,6 +685,30 @@ mod tests {
         assert!(parse(&args(&["new", "sample", "--room", "{{name}}"])).is_err());
         assert!(parse(&args(&["new", "sample", "--kind", "go"])).is_err());
         assert!(parse(&args(&["new", "sample", "--glyph"])).is_err());
+    }
+
+    #[test]
+    fn repo_defaults_to_the_name_and_is_validated() {
+        assert_eq!(variables(&options("base")).unwrap()["repo"], "sample");
+
+        let Ok(Cli::New(options)) = parse(&args(&["new", "sample", "--repo", "sample-mcp"])) else {
+            panic!("--repo sample-mcp should be accepted");
+        };
+        let vars = variables(&options).unwrap();
+        assert_eq!(vars["repo"], "sample-mcp");
+        let files = render("base", &vars).unwrap();
+        assert!(
+            files[".github/ISSUE_TEMPLATE/config.yml"]
+                .contains("https://github.com/vixygrey/sample-mcp/security/advisories/new")
+        );
+
+        for bad in ["", ".", "..", "has space", "a/b", &"x".repeat(101)] {
+            assert!(
+                parse(&args(&["new", "sample", "--repo", bad])).is_err(),
+                "{bad:?} should be refused"
+            );
+        }
+        assert!(parse(&args(&["new", "sample", "--repo", "Dot.ted_Name-2"])).is_ok());
     }
 
     #[test]
