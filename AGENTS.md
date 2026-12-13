@@ -81,8 +81,25 @@ The rules below hold whichever tool makes the commit.
 | Push the branch | `jj git push --bookmark <branch>` | `git push -u origin <branch>` |
 | Find the commit that broke something | `jj bisect run --range <good>..<bad> -- <test command>` | `git bisect run <test command>` |
 
-jj doesn't sign commits unless it is configured to.
-Set `signing.behavior = "own"`, `signing.backend` (`"ssh"` or `"gpg"`), and `signing.key` in your jj configuration, using the key on your GitHub account.
+jj doesn't read git's configuration, so it needs your identity and signing key in its own (`jj config edit --user`):
+
+```toml
+[user]
+name = "Your Name"
+email = "you@example.com"  # the email GitHub verifies your signatures against
+
+[signing]
+behavior = "drop"  # don't sign while working: jj rewrites commits on almost every command
+backend = "ssh"    # or "gpg"
+key = "/path/to/your-signing-key.pub"
+
+[revsets]
+git-sign-on-push = "~signed() & mine()"
+```
+
+With this, `jj git push` signs every unsigned commit of yours before it leaves the machine, so every commit that reaches GitHub is signed.
+Commits made with git are signed by git's own settings, as before.
+To check signatures locally, set `signing.backends.ssh.allowed-signers` to the same allowed-signers file as git's `gpg.ssh.allowedSignersFile`.
 
 ### Trunk-based development
 
