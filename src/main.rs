@@ -734,6 +734,10 @@ mod tests {
         let vars = variables(&options("typescript"));
         let files = render("typescript", &vars).unwrap();
         assert!(files[".gitignore"].contains("node_modules/"));
+        assert!(
+            !files[".gitignore"].contains("cdk"),
+            "templates stay general: no one project's tooling"
+        );
         assert!(files["AGENTS.md"].contains("## TypeScript checks"));
     }
 
