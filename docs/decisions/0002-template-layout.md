@@ -1,6 +1,6 @@
 # ADR-0002: Templates are embedded files layered by kind, with no template engine or dependencies
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-0005](0005-template-layout.md)
 **Date:** 2026-12-13
 **Refs:** [ADR-0001](0001-record-decisions.md)
 

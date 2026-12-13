@@ -7,20 +7,12 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-include!(concat!(env!("OUT_DIR"), "/templates.rs"));
+#[cfg(test)]
+mod layout;
 
-/// Every kind the scaffolder knows, with a one-line summary for `quickening kinds`.
-const KINDS: &[(&str, &str)] = &[
-    ("base", "Language-agnostic: the shared files only"),
-    (
-        "rust",
-        "The shared files plus a Cargo package pinned to the local toolchain",
-    ),
-    (
-        "typescript",
-        "The shared files plus a strict TypeScript package",
-    ),
-];
+// `KINDS`: every kind, from the folders in `templates/`, as (name, summary), `base` first.
+// `TEMPLATES`: every template file, as (path under `templates/`, contents).
+include!(concat!(env!("OUT_DIR"), "/templates.rs"));
 
 const DEFAULT_OWNER: &str = "vixygrey";
 const UNDECIDED: &str = "_to be decided_";
@@ -87,8 +79,9 @@ impl fmt::Display for Error {
             ),
             Error::Unfilled { file, marker } => write!(
                 f,
-                "Template {file} still contains {marker} after rendering, so nothing was written.\n\
-                 This is a bug in Quickening's templates; please report it."
+                "Template {file} contains {marker}, which nothing fills, so nothing was written.\n\
+                 This is a bug in Quickening's templates; please report it. \
+                 (A template writes `{{{{{{{{` for a literal `{{{{`.)"
             ),
             Error::NoRustc => write!(
                 f,
@@ -306,11 +299,12 @@ fn output_path(template: &str) -> String {
         .join("/")
 }
 
-/// Renders every file for a kind: base first, then the kind's own layer on top.
+/// Renders every file for a kind: base first, then the kind's own layer on top (ADR-0005).
 ///
 /// Within a layer, `_fragments/<key>.md` fills `{{fragment:<key>}}`, a file ending in
 /// `.append` is added to the end of the same file from an earlier layer, and any other
 /// file is written as is (replacing an earlier layer's file of the same path).
+/// Markers are then filled by [`fill`].
 fn render(kind: &str, vars: &BTreeMap<&str, String>) -> Result<BTreeMap<String, String>, Error> {
     let layers: Vec<&str> = if kind == "base" {
         vec!["base"]
@@ -346,24 +340,55 @@ fn render(kind: &str, vars: &BTreeMap<&str, String>) -> Result<BTreeMap<String, 
         }
     }
 
-    for (path, content) in &mut files {
-        for (key, fragment) in &fragments {
-            *content = content.replace(&format!("{{{{fragment:{key}}}}}"), fragment);
+    files
+        .into_iter()
+        .map(|(path, content)| match fill(&content, &fragments, vars) {
+            Ok(filled) => Ok((path, filled)),
+            Err(marker) => Err(Error::Unfilled { file: path, marker }),
+        })
+        .collect()
+}
+
+/// Fills a template's markers in one pass from left to right.
+///
+/// `{{{{` is a literal `{{`. `{{fragment:<key>}}` is replaced by that fragment, filled the
+/// same way except that a fragment can't contain another fragment. `{{<key>}}` is replaced
+/// by that variable. Filled text is never scanned again, so a value can't form a marker.
+/// Any other `{{`, including one with no closing `}}`, is returned as the error.
+fn fill(
+    content: &str,
+    fragments: &BTreeMap<String, String>,
+    vars: &BTreeMap<&str, String>,
+) -> Result<String, String> {
+    let mut out = String::with_capacity(content.len());
+    let mut rest = content;
+    while let Some(start) = rest.find("{{") {
+        out.push_str(&rest[..start]);
+        rest = &rest[start..];
+        if let Some(after) = rest.strip_prefix("{{{{") {
+            out.push_str("{{");
+            rest = after;
+            continue;
         }
-        for (key, value) in vars {
-            *content = content.replace(&format!("{{{{{key}}}}}"), value);
+        let Some(end) = rest.find("}}") else {
+            return Err(rest.lines().next().unwrap_or(rest).to_string());
+        };
+        let marker = &rest[..end + 2];
+        let key = &rest[2..end];
+        if let Some(fragment) = key
+            .strip_prefix("fragment:")
+            .and_then(|name| fragments.get(name))
+        {
+            out.push_str(&fill(fragment, &BTreeMap::new(), vars)?);
+        } else if let Some(value) = vars.get(key) {
+            out.push_str(value);
+        } else {
+            return Err(marker.to_string());
         }
-        if let Some(start) = content.find("{{") {
-            let end = content[start..]
-                .find("}}")
-                .map_or(content.len(), |e| start + e + 2);
-            return Err(Error::Unfilled {
-                file: path.clone(),
-                marker: content[start..end].to_string(),
-            });
-        }
+        rest = &rest[end + 2..];
     }
-    Ok(files)
+    out.push_str(rest);
+    Ok(out)
 }
 
 /// The name as written in prose: the project name with its first letter capitalized.
@@ -780,6 +805,133 @@ mod tests {
         }
         assert!(parse(&args(&["new", "sample", "--display-name", "a | b"])).is_err());
         assert!(parse(&args(&["new", "sample", "--display-name", " "])).is_err());
+    }
+
+    #[test]
+    fn fill_escapes_and_fills_markers_in_one_pass() {
+        let vars: BTreeMap<&str, String> = [("name", "sample".to_string())].into();
+        let fragments: BTreeMap<String, String> = [
+            (
+                "greeting".to_string(),
+                "hi {{name}}, ${{{{ x }}".to_string(),
+            ),
+            ("nested".to_string(), "{{fragment:greeting}}".to_string()),
+        ]
+        .into();
+        let fill = |text: &str| fill(text, &fragments, &vars);
+
+        assert_eq!(
+            fill("run: ${{{{ github.ref }}").unwrap(),
+            "run: ${{ github.ref }}"
+        );
+        assert_eq!(fill("{{{{name}}").unwrap(), "{{name}}");
+        assert_eq!(fill("{{{{{{name}}").unwrap(), "{{sample");
+        assert_eq!(fill("{{name}}: }} stays").unwrap(), "sample: }} stays");
+        assert_eq!(
+            fill("{{fragment:greeting}}").unwrap(),
+            "hi sample, ${{ x }}"
+        );
+        assert_eq!(fill("no markers").unwrap(), "no markers");
+
+        assert_eq!(fill("a {{nope}} b").unwrap_err(), "{{nope}}");
+        assert_eq!(fill("a {{name\nb").unwrap_err(), "{{name");
+        assert_eq!(fill("{{{name}}").unwrap_err(), "{{{name}}");
+        assert_eq!(
+            fill("{{fragment:missing}}").unwrap_err(),
+            "{{fragment:missing}}"
+        );
+        assert_eq!(
+            fill("{{fragment:nested}}").unwrap_err(),
+            "{{fragment:greeting}}"
+        );
+    }
+
+    #[test]
+    fn values_are_never_read_as_markers() {
+        let vars: BTreeMap<&str, String> =
+            [("a", "{{b}}".to_string()), ("b", "filled".to_string())].into();
+        assert_eq!(fill("{{a}}", &BTreeMap::new(), &vars).unwrap(), "{{b}}");
+    }
+
+    #[test]
+    fn kinds_come_from_the_template_folders() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("templates");
+        let on_disk = layout::kinds(&root).unwrap();
+        let built: Vec<(String, String)> = KINDS
+            .iter()
+            .map(|(kind, summary)| (kind.to_string(), summary.to_string()))
+            .collect();
+        assert_eq!(built, on_disk);
+        assert_eq!(KINDS[0].0, "base");
+
+        let on_disk: Vec<String> = layout::files(&root)
+            .unwrap()
+            .iter()
+            .map(|file| {
+                let relative = file.strip_prefix(&root).unwrap().to_str().unwrap();
+                relative.replace('\\', "/")
+            })
+            .filter(|path| !path.ends_with(&format!("/{}", layout::KIND_FILE)))
+            .collect();
+        let embedded: Vec<&str> = TEMPLATES.iter().map(|(path, _)| *path).collect();
+        assert_eq!(
+            embedded,
+            on_disk,
+            "every template except {} is embedded",
+            layout::KIND_FILE
+        );
+    }
+
+    #[test]
+    fn a_bad_template_layout_is_refused_with_a_reason() {
+        let root = std::env::temp_dir().join(format!("quickening-layout-{}", std::process::id()));
+        let reset = |kinds: &[(&str, Option<&str>)]| {
+            let _ = fs::remove_dir_all(&root);
+            for (kind, summary) in kinds {
+                fs::create_dir_all(root.join(kind)).unwrap();
+                if let Some(summary) = summary {
+                    fs::write(root.join(kind).join(layout::KIND_FILE), summary).unwrap();
+                }
+            }
+        };
+
+        reset(&[
+            ("zig", Some("Zig\n")),
+            ("base", Some("Base\n")),
+            ("go", Some("Go")),
+        ]);
+        let names: Vec<String> = layout::kinds(&root)
+            .unwrap()
+            .into_iter()
+            .map(|k| k.0)
+            .collect();
+        assert_eq!(names, ["base", "go", "zig"]);
+
+        for (kinds, reason) in [
+            (
+                &[("base", Some("Base")), ("go", None)][..],
+                "needs a _kind.md",
+            ),
+            (&[("go", Some("Go"))][..], "has no `base` folder"),
+            (&[("base", Some(""))][..], "exactly one non-empty line"),
+            (
+                &[("base", Some("one\ntwo"))][..],
+                "exactly one non-empty line",
+            ),
+            (
+                &[("base", Some("Base")), ("Go", Some("Go"))][..],
+                "can't be a kind's folder",
+            ),
+        ] {
+            reset(kinds);
+            let error = layout::kinds(&root).unwrap_err();
+            assert!(error.contains(reason), "{kinds:?}: {error}");
+        }
+
+        reset(&[("base", Some("Base"))]);
+        fs::write(root.join("stray.md"), "").unwrap();
+        assert!(layout::kinds(&root).unwrap_err().contains("is a file"));
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

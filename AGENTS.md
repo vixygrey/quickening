@@ -18,7 +18,7 @@ Nothing is published to crates.io or Homebrew yet, and there is no CI.
 | :--- | :--- |
 | Anything | The index in [docs/decisions/](docs/decisions/) |
 | A design choice | The relevant record in [docs/decisions/](docs/decisions/) |
-| Anything under `templates/`, or how files are rendered | [ADR-0002](docs/decisions/0002-template-layout.md) and [Template rules](#template-rules) below |
+| Anything under `templates/`, or how files are rendered | [ADR-0005](docs/decisions/0005-template-layout.md) and [Template rules](#template-rules) below |
 | Any user-facing text, command output, or wording a model reads | The [Theme rules](#theme-rules) below and [.assets/BRAND.md](.assets/BRAND.md) |
 
 Add a row whenever a decision record governs a specific area of the code.
@@ -135,7 +135,8 @@ Run all three before every pull request; CI, once it exists, runs the same comma
 
 - The templates are the product. A change to a convention that every room shares goes into `templates/base/`, and into the rooms that already exist through their own pull requests.
 - Templates stay general. Nothing project-specific, such as one repository's product rules or workflows, goes into a template.
-- Every template renders with no `{{...}}` marker left over; the tests check every kind.
+- Every template renders with no `{{...}}` marker left over; the tests check every kind. Write `{{{{` for a literal `{{`.
+- A new kind is a folder under `templates/` with a one-line `_kind.md`; no list in the code needs changing.
 - Quickening has no dependencies, so it builds from a fresh checkout with no network. Adding one needs a decision record.
 
 ## When you're unsure

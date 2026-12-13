@@ -8,6 +8,7 @@ To add one, copy [0000-template.md](0000-template.md) to the next number and add
 | ADR | Decision | Status |
 | :--- | :--- | :--- |
 | [0001](0001-record-decisions.md) | Quickening records its design decisions as numbered ADRs | Accepted |
-| [0002](0002-template-layout.md) | Templates are embedded files layered by kind, with no template engine or dependencies | Accepted |
+| [0002](0002-template-layout.md) | Templates are embedded files layered by kind, with no template engine or dependencies | Superseded by [0005](0005-template-layout.md) |
 | [0003](0003-theme-rules-in-master-guide.md) | The estate's theme rules live in the master guide, and rooms link to them | Accepted |
 | [0004](0004-issue-and-pull-request-templates.md) | Every room files issues as a Grievance, Petition, or Writ, and shares one pull request template | Accepted |
+| [0005](0005-template-layout.md) | Templates are embedded files layered by kind, with kinds read from their folders and an escape for `{{` | Accepted |
