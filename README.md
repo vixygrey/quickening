@@ -30,7 +30,7 @@ Each kind adds its own files:
 | Kind | Adds |
 | --- | --- |
 | `base` | Nothing: the shared files only |
-| `rust` | `Cargo.toml`, `src/main.rs`, `rust-toolchain.toml` pinned to the Rust release Quickening itself pins, and a Dependabot configuration that keeps it and the crates current, plus Rust checks in `AGENTS.md` |
+| `rust` | `Cargo.toml`, `Cargo.lock` (written by Cargo, offline), `src/main.rs`, `rust-toolchain.toml` pinned to the Rust release Quickening itself pins, and a Dependabot configuration that keeps it and the crates current, plus Rust checks in `AGENTS.md` |
 | `typescript` | `package.json`, a strict `tsconfig.json`, `src/index.ts`, and a Dependabot configuration for npm, plus TypeScript checks in `AGENTS.md` |
 
 ## Usage
