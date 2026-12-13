@@ -1,2 +1,72 @@
-# quickening
-🌱 The nursery, where every room on the estate begins: scaffolds new projects with agent rules, a brand guide, decision records, and editor and git config. Rust CLI.
+<div align="center">
+
+<!-- masthead: painted by Gildframe once it can hold a brush -->
+
+# 🌱 Quickening
+
+**Every room on the estate begins as a seedling.**
+
+*The nursery of the estate.*
+
+</div>
+
+---
+
+"Quickening" is an old word for the first stirring of new life.
+Quickening the tool scaffolds a new project with the conventions every room on the estate shares, so it starts life already knowing the house rules.
+
+## What it writes
+
+| File | What it is |
+| --- | --- |
+| `AGENTS.md` | General guidance for AI coding agents: writing style, the identity rules, "do it right the first time", issue-first trunk-based git, atomic Conventional Commits, and the checks to run |
+| `.assets/BRAND.md` | A starter brand guide: name, room, glyph, hook, motif, and asset slots, pointing to the estate's master guide for palette and type |
+| `docs/decisions/` | A decision record index, a template, and ADR-0001 |
+| `.gitignore`, `.editorconfig` | Shared defaults, plus additions for the project's language |
+
+Each kind adds its own files:
+
+| Kind | Adds |
+| --- | --- |
+| `base` | Nothing: the shared files only |
+| `rust` | `Cargo.toml`, `src/main.rs`, and `rust-toolchain.toml` pinned to your local `rustc`, plus Rust checks in `AGENTS.md` |
+| `typescript` | `package.json`, a strict `tsconfig.json`, and `src/index.ts`, plus TypeScript checks in `AGENTS.md` |
+
+## Usage
+
+```sh
+quickening new hedgewitch --kind rust \
+  --glyph 🌿 --room "the grounds" \
+  --hook "Tend what grows. Prune what's dead. Press what mattered." \
+  --description "Hedgewitch walks your repositories and prunes what has withered."
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--kind` | `base` (default), `rust`, or `typescript` |
+| `--glyph`, `--room`, `--hook` | The project's place on the estate. Anything left out is marked "to be decided" in the brand guide |
+| `--description` | One or two sentences for `AGENTS.md` |
+| `--owner` | GitHub owner for links (default `vixygrey`) |
+| `--into` | Target directory (default `./<name>`) |
+| `--no-git` | Skip `git init` |
+
+`quickening kinds` lists the kinds.
+Quickening refuses to write into a directory that isn't empty, and writes nothing if any template fails to render.
+
+## Building
+
+```sh
+cargo build --release
+```
+
+Quickening has no dependencies, so it builds with no network access.
+How the templates work is in [ADR-0002](docs/decisions/0002-template-layout.md).
+
+## Part of the estate
+
+Quickening keeps the nursery.
+Elsewhere on the estate: [Hedgewitch](https://github.com/vixygrey/hedgewitch) 🌿 tends the grounds, [Gildframe](https://github.com/vixygrey/gildframe) 🖼️ paints the portraits, and [Wyrdleaf](https://github.com/vixygrey/wyrdleaf) 📖 keeps the library.
+
+## Licence
+
+TBD.
