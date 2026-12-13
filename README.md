@@ -19,7 +19,7 @@ Quickening the tool scaffolds a new project with the conventions every room on t
 
 | File | What it is |
 | --- | --- |
-| `AGENTS.md` | General guidance for AI coding agents: writing style, the identity rules, "do it right the first time", issue-first trunk-based git, atomic Conventional Commits, and the checks to run |
+| `AGENTS.md` | General guidance for AI coding agents: writing style, a link to the estate's theme rules, "do it right the first time", issue-first trunk-based git, atomic Conventional Commits, and the checks to run |
 | `.assets/BRAND.md` | A starter brand guide: name, room, glyph, hook, motif, and asset slots, pointing to the estate's master guide for palette and type |
 | `docs/decisions/` | A decision record index, a template, and ADR-0001 |
 | `.gitignore`, `.editorconfig` | Shared defaults, plus additions for the project's language |

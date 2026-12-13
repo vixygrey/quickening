@@ -17,7 +17,7 @@ Update this section as soon as that stops being true.
 | :--- | :--- |
 | Anything | The index in [docs/decisions/](docs/decisions/) |
 | A design choice | The relevant record in [docs/decisions/](docs/decisions/) |
-| Any user-facing text, command output, or wording a model reads | The [Identity rules](#identity-rules) below and [.assets/BRAND.md](.assets/BRAND.md) |
+| Any user-facing text, command output, or wording a model reads | The [Theme rules](#theme-rules) below and [.assets/BRAND.md](.assets/BRAND.md) |
 
 Add a row whenever a decision record governs a specific area of the code.
 
@@ -37,24 +37,14 @@ When you change a source document, update every derived document **in the same c
 - State targets as targets and measurements as measurements. Never present an unmeasured figure as a result.
 - Put costs and limitations next to the feature they belong to. Be candid about weak spots.
 - Plain, direct language. Avoid "magic", "seamless", "simply", "just", and "AI-powered".
-- Every themed word has a plain meaning nearby, and the [Identity rules](#identity-rules) below decide where the theme may appear.
+- Every themed word has a plain meaning nearby, and the [Theme rules](#theme-rules) below decide where the theme may appear.
 
-## Identity rules
+## Theme rules
 
-{{name}} is a room in the estate, the shared theme across [{{owner}}](https://github.com/{{owner}})'s repositories.
-Every room shares these rules; change them across the estate together.
-
-1. Identifiers stay plain. Package, crate, executable, file, and directory names, configuration keys, environment variables, tool names, JSON fields, and error codes use the project name or a plain word, never a themed word.
-2. Model-facing text stays plain. Tool names, tool descriptions, input schemas, tool results, resource contents, prompts, and hook messages contain no themed word.
-3. Plain command names are primary. Help text, shell completions, and documents lead with the plain name, and a themed name is only an alias that works the same way.
-4. Install and setup instructions use only the plain command name, because people copy them from registries and documentation.
-5. Commands that other programs call have no themed alias.
-6. Labels are plain. Use the GitHub default name where one exists, so `good first issue` and `help wanted` keep working.
-7. Text that asks a person to act is plain in every voice. Errors, approval prompts, and safety notices contain no themed word. A glyph may stay when it has an ASCII fallback and states nothing the text does not also state.
-8. The theme lives where a person is informed rather than asked: status, feeds, recaps, idle messages, document titles, issue template names, and release names.
-9. Every themed word has a plain meaning, shown near its first use on a page.
-10. A themed word has one meaning across the estate, or appears in only one room.
-11. The theme never makes light of real people who were persecuted, tortured, or executed.
+{{name}} is a room in the estate, the shared theme across [{{owner}}](https://github.com/{{owner}})'s repositories; each repository is a room in it.
+Where the theme may and may not appear is set once for every room, in the [Theme rules](https://github.com/{{owner}}/{{owner}}/blob/main/.assets/BRAND.md#theme-rules) of the estate's master guide.
+Follow them, and change them in the master guide, never with a copy here.
+If {{name}} adopts stricter rules of its own, record them in a decision record and list them here.
 
 ## Do it right the first time
 
