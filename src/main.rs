@@ -42,7 +42,9 @@ Options for `new`:
   --repo <repo>          GitHub repository name for links, when it differs
                          from the project name (default: <name>)
   --into <dir>           Where to create the project (default: ./<name>)
-  --no-git               Don't run `git init`
+  --no-vcs               Don't create a repository (alias: --no-git). Otherwise
+                         the project is a colocated jj and git repository, or a
+                         git repository when jj isn't installed
 ";
 
 #[derive(Debug)]
@@ -53,8 +55,9 @@ enum Error {
         path: PathBuf,
         source: io::Error,
     },
-    GitInit {
+    RepoInit {
         path: PathBuf,
+        command: &'static str,
         detail: String,
     },
     Unfilled {
@@ -64,7 +67,7 @@ enum Error {
     Lockfile {
         path: PathBuf,
         detail: String,
-        git_pending: bool,
+        repo_pending: bool,
     },
     ClockBeforeEpoch {
         seconds: u64,
@@ -89,10 +92,14 @@ impl fmt::Display for Error {
                  Check that the directory is writable, then run the command again.",
                 path.display()
             ),
-            Error::GitInit { path, detail } => write!(
+            Error::RepoInit {
+                path,
+                command,
+                detail,
+            } => write!(
                 f,
-                "The files were written to {}, but `git init` failed: {detail}.\n\
-                 Run `git init -b main` there yourself, or pass --no-git next time.",
+                "The files were written to {}, but `{command}` failed: {detail}\n\
+                 Run `{command}` there yourself, or pass --no-vcs next time.",
                 path.display()
             ),
             Error::Unfilled { file, marker } => write!(
@@ -110,7 +117,7 @@ impl fmt::Display for Error {
             Error::Lockfile {
                 path,
                 detail,
-                git_pending,
+                repo_pending,
             } => {
                 write!(
                     f,
@@ -120,8 +127,8 @@ impl fmt::Display for Error {
                      `cargo generate-lockfile --offline` there",
                     path.display()
                 )?;
-                if *git_pending {
-                    write!(f, ", followed by `git init -b main`")?;
+                if *repo_pending {
+                    write!(f, ", followed by {INIT_STEPS}")?;
                 }
                 write!(f, ".")
             }
@@ -149,7 +156,7 @@ struct Options {
     owner: String,
     repo: Option<String>,
     into: Option<PathBuf>,
-    git: bool,
+    vcs: bool,
 }
 
 fn parse(args: &[String]) -> Result<Cli, Error> {
@@ -184,7 +191,7 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
         owner: DEFAULT_OWNER.into(),
         repo: None,
         into: None,
-        git: true,
+        vcs: true,
     };
 
     let mut rest = args[1..].iter();
@@ -205,7 +212,7 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
             "--owner" => options.owner = value("--owner")?,
             "--repo" => options.repo = Some(value("--repo")?),
             "--into" => options.into = Some(PathBuf::from(value("--into")?)),
-            "--no-git" => options.git = false,
+            "--no-vcs" | "--no-git" => options.vcs = false,
             flag if flag.starts_with('-') => {
                 return Err(Error::Usage(format!("Unknown option `{flag}`.")));
             }
@@ -494,22 +501,53 @@ fn write_files(root: &Path, files: &BTreeMap<String, String>) -> Result<(), Erro
     Ok(())
 }
 
-fn git_init(root: &Path) -> Result<(), Error> {
-    let failure = |detail: String| Error::GitInit {
-        path: root.to_path_buf(),
-        detail,
+/// How to create the repository by hand, for errors that leave it to the user.
+const INIT_STEPS: &str = "`jj git init --colocate`, or `git init -b main` if jj isn't installed";
+
+/// The kind of repository a new project got (ADR-0008).
+#[derive(Debug, PartialEq)]
+enum Repository {
+    /// jj and git side by side: `.jj/` and `.git/`.
+    Colocated,
+    /// git alone, because jj isn't installed.
+    Git,
+}
+
+/// Creates the project's repository: colocated jj and git when `jj` runs, and git alone
+/// only when jj isn't installed. If jj is installed but fails, that is an error; falling
+/// back to git then would hide the failure.
+///
+/// `jj` is the program to run as jj, so tests can stand in for it.
+fn init_repository(root: &Path, jj: &str) -> Result<Repository, Error> {
+    let run = |program: &str, args: &[&str], command: &'static str| {
+        let failure = |detail: String| Error::RepoInit {
+            path: root.to_path_buf(),
+            command,
+            detail,
+        };
+        match Command::new(program).args(args).current_dir(root).output() {
+            Ok(output) if output.status.success() => Ok(Some(())),
+            Ok(output) => Err(failure(
+                String::from_utf8_lossy(&output.stderr).trim().to_string(),
+            )),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(failure(e.to_string())),
+        }
     };
-    let output = Command::new("git")
-        .args(["init", "--quiet", "--initial-branch=main"])
-        .current_dir(root)
-        .output()
-        .map_err(|e| failure(e.to_string()))?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        Err(failure(
-            String::from_utf8_lossy(&output.stderr).trim().to_string(),
-        ))
+    if run(jj, &["git", "init", "--colocate"], "jj git init --colocate")?.is_some() {
+        return Ok(Repository::Colocated);
+    }
+    match run(
+        "git",
+        &["init", "--quiet", "--initial-branch=main"],
+        "git init -b main",
+    )? {
+        Some(()) => Ok(Repository::Git),
+        None => Err(Error::RepoInit {
+            path: root.to_path_buf(),
+            command: "git init -b main",
+            detail: "neither jj nor git is installed or on PATH.".into(),
+        }),
     }
 }
 
@@ -517,11 +555,11 @@ fn git_init(root: &Path) -> Result<(), Error> {
 ///
 /// `--offline` keeps Cargo from reaching the network, and `RUSTUP_AUTO_INSTALL=0` keeps
 /// rustup from downloading the pinned release; if it isn't installed, this fails instead.
-fn generate_lockfile(root: &Path, git_pending: bool) -> Result<(), Error> {
+fn generate_lockfile(root: &Path, repo_pending: bool) -> Result<(), Error> {
     let failure = |detail: String| Error::Lockfile {
         path: root.to_path_buf(),
         detail,
-        git_pending,
+        repo_pending,
     };
     let output = match Command::new("cargo")
         .args(["generate-lockfile", "--offline"])
@@ -558,14 +596,23 @@ fn create(options: &Options) -> Result<(), Error> {
     write_files(&root, &files)?;
     let mut written: Vec<&str> = files.keys().map(String::as_str).collect();
     if options.kind == "rust" {
-        generate_lockfile(&root, options.git)?;
+        generate_lockfile(&root, options.vcs)?;
         written.push("Cargo.lock");
         written.sort_unstable();
     }
-    if options.git {
-        git_init(&root)?;
-    }
+    let repository = if options.vcs {
+        Some(init_repository(&root, "jj")?)
+    } else {
+        None
+    };
 
+    if repository == Some(Repository::Git) {
+        notes.push(
+            "jj isn't installed, so this is a git repository. To use jj, install it and run \
+             `jj git init --colocate` in the project."
+                .into(),
+        );
+    }
     if options.kind == "typescript" {
         notes.push("Install the compiler: npm install --save-dev typescript @types/node".into());
     }
@@ -588,6 +635,11 @@ fn create(options: &Options) -> Result<(), Error> {
     );
     for file in written {
         println!("  {file}");
+    }
+    match repository {
+        Some(Repository::Colocated) => println!("It is a colocated jj and git repository."),
+        Some(Repository::Git) => println!("It is a git repository."),
+        None => {}
     }
     if !notes.is_empty() {
         println!("\nNext:");
@@ -1089,7 +1141,7 @@ mod tests {
             matches!(
                 error,
                 Error::Lockfile {
-                    git_pending: true,
+                    repo_pending: true,
                     ..
                 }
             ),
@@ -1097,7 +1149,7 @@ mod tests {
         );
         let message = error.to_string();
         assert!(
-            message.contains("rustup toolchain install") && message.contains("git init -b main"),
+            message.contains("rustup toolchain install") && message.contains(INIT_STEPS),
             "{message}"
         );
         fs::remove_dir_all(&root).unwrap();
@@ -1146,6 +1198,44 @@ mod tests {
         assert!(
             files["docs/decisions/0001-record-decisions.md"].contains("**Date:** 2026-12-13\n")
         );
+    }
+
+    #[test]
+    fn the_repository_falls_back_to_git_only_when_jj_is_missing() {
+        let root = std::env::temp_dir().join(format!("quickening-repo-{}", std::process::id()));
+        let fresh = || {
+            let _ = fs::remove_dir_all(&root);
+            fs::create_dir_all(&root).unwrap();
+        };
+
+        fresh();
+        let missing_jj = "quickening-test-no-such-program";
+        assert_eq!(init_repository(&root, missing_jj).unwrap(), Repository::Git);
+        assert!(root.join(".git").is_dir() && !root.join(".jj").exists());
+
+        // `false` stands in for a jj that is installed but fails: no fallback to git.
+        fresh();
+        let error = init_repository(&root, "false").unwrap_err();
+        assert!(
+            matches!(
+                error,
+                Error::RepoInit {
+                    command: "jj git init --colocate",
+                    ..
+                }
+            ),
+            "{error:?}"
+        );
+        assert!(!root.join(".git").exists());
+        assert!(error.to_string().contains("--no-vcs"));
+        fs::remove_dir_all(&root).unwrap();
+
+        for flag in ["--no-vcs", "--no-git"] {
+            let Ok(Cli::New(options)) = parse(&args(&["new", "sample", flag])) else {
+                panic!("{flag} should parse");
+            };
+            assert!(!options.vcs, "{flag}");
+        }
     }
 
     #[test]

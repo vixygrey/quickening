@@ -60,16 +60,36 @@ The correct solution is the only acceptable solution, however much work it takes
 - **If the right fix is bigger than the task, say so.** Stop, explain what the correct solution requires, and get agreement to widen the scope. Do not ship a smaller workaround in its place.
 - Effort, time, and the size of a diff are never reasons to choose a lesser solution. When in doubt, ask rather than compromise.
 
-## Git workflow
+## Version control
+
+Use [Jujutsu](https://jj-vcs.github.io/jj/) (`jj`) by default, and fall back to `git` only for what jj can't do.
+The repository is colocated: `.jj/` and `.git/` sit side by side, so GitHub and every git tool see an ordinary git repository, and jj picks up anything done with `git` on its next command.
+The rules below hold whichever tool makes the commit.
+
+### Commands
+
+| Step | jj (default) | git (fallback) |
+| :--- | :--- | :--- |
+| Start work from the latest `main` | `jj git fetch`, then `jj new main@origin` | `git fetch`, then `git switch -c <branch> origin/main` |
+| Write the commit message | `jj describe -m "<message>"` | `git commit -m "<message>"` |
+| Start the next commit | `jj new` | Stage and commit again |
+| Name the branch | `jj bookmark create <branch> -r <commit>` | Named when created, above |
+| Stay current with `main` | `jj git fetch`, then `jj rebase -o main@origin` | `git fetch`, then `git rebase origin/main` |
+| Fold a fix into an earlier commit | `jj absorb`, or `jj squash --into <commit>` | `git commit --fixup <commit>`, then `git rebase --autosquash origin/main` |
+| Push the branch | `jj git push --bookmark <branch>` | `git push -u origin <branch>` |
+| Find the commit that broke something | `jj bisect run --range <good>..<bad> -- <test command>` | `git bisect run <test command>` |
+
+jj doesn't sign commits unless it is configured to.
+Set `signing.behavior = "own"`, `signing.backend` (`"ssh"` or `"gpg"`), and `signing.key` in your jj configuration, using the key on your GitHub account.
 
 ### Trunk-based development
 
 - `main` is the trunk. It is always releasable: it builds, every test passes, and the docs are consistent.
-- All work happens on short-lived branches cut from the latest `main`, merged back within a day or two.
+- All work happens on short-lived branches (bookmarks, in jj) cut from the latest `main`, merged back within a day or two.
 - Name branches `<type>/<issue-number>-<short-slug>`, for example `feat/12-config-loader` or `docs/15-install-guide`.
 - Rebase on `main` to stay current; never merge `main` into a branch.
 - Every change lands through a pull request, without squashing, so each atomic commit reaches `main` intact.
-- Every commit is signed with a key on its author's GitHub account.
+- Every commit is signed with a key on its author's GitHub account, whichever tool makes it.
 - Unfinished capabilities stay unwired from user-facing surfaces (not registered as commands, tools, or config keys) until they are done.
 
 ### Issue before code
@@ -86,7 +106,7 @@ The one exception is Dependabot's update pull requests, which describe themselve
 
 ### Atomic commits
 
-- One logical change per commit. Every commit builds, passes lint, and passes all tests on its own, so `git bisect` always works.
+- One logical change per commit. Every commit builds, passes lint, and passes all tests on its own, so bisecting always works.
 - Documents and the code that implements them go in the same commit when they change together.
 - Separate refactors from behavior changes: the refactor commit first, then the change.
 - Fold fixes into the commit they belong to before opening a pull request, so no `wip` or `address review` commits reach `main`.
@@ -113,6 +133,12 @@ Refs: #<issue>
 - **Title:** a Conventional Commit summary.
 - **Body:** `Closes #N`; what changed and why; the decision records affected; how it was verified (tests, lint, manual checks); any follow-up issues opened. The pull request template has a heading for each.
 - **Size:** small enough to review in one sitting.
+
+### GitHub CLI
+
+Every `gh` command needs the user's approval, each time, before it runs.
+That covers reads as well as writes: issues, pull requests, comments, labels, releases, and `gh api`.
+Say what the command will do and wait for a yes; approval for one command never covers the next.
 
 {{fragment:checks}}
 
