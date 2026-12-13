@@ -21,7 +21,7 @@ const UNDECIDED: &str = "_to be decided_";
 
 const USAGE: &str = "\
 Scaffold a new project with AGENTS.md, a brand guide, decision records,
-.gitignore and .editorconfig.
+issue and pull request templates, and editor and git configuration.
 
 Usage:
   quickening new <name> [options]
@@ -150,7 +150,15 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
     match first.as_str() {
         "-h" | "--help" | "help" => return Ok(Cli::Help),
         "-V" | "--version" => return Ok(Cli::Version),
-        "kinds" => return Ok(Cli::Kinds),
+        "kinds" => {
+            return match &args[1..] {
+                [] => Ok(Cli::Kinds),
+                [flag] if flag == "-h" || flag == "--help" => Ok(Cli::Help),
+                [extra, ..] => Err(Error::Usage(format!(
+                    "`kinds` takes no arguments, but got `{extra}`."
+                ))),
+            };
+        }
         "new" => {}
         other => return Err(Error::Usage(format!("Unknown command `{other}`."))),
     }
@@ -178,6 +186,7 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
                 .ok_or_else(|| Error::Usage(format!("{flag} needs a value.")))
         };
         match arg.as_str() {
+            "-h" | "--help" => return Ok(Cli::Help),
             "--kind" => options.kind = value("--kind")?,
             "--display-name" => options.display_name = Some(value("--display-name")?),
             "--glyph" => options.glyph = Some(value("--glyph")?),
@@ -1073,6 +1082,26 @@ mod tests {
             "{message}"
         );
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn help_works_after_a_command() {
+        for list in [
+            &["new", "--help"][..],
+            &["new", "-h"],
+            &["new", "sample", "--kind", "rust", "--help"],
+            &["new", "Not A Valid Name", "-h"],
+            &["kinds", "--help"],
+            &["kinds", "-h"],
+        ] {
+            assert_eq!(parse(&args(list)).ok(), Some(Cli::Help), "{list:?}");
+        }
+        let Ok(Cli::New(options)) = parse(&args(&["new", "sample", "--hook", "--help"])) else {
+            panic!("--help as the value of --hook is a value, not a request for help");
+        };
+        assert_eq!(options.hook.as_deref(), Some("--help"));
+        assert!(parse(&args(&["kinds", "extra"])).is_err());
+        assert_eq!(parse(&args(&["kinds"])).ok(), Some(Cli::Kinds));
     }
 
     #[test]
