@@ -93,11 +93,15 @@ key = "/path/to/your-signing-key.pub"
 
 [revsets]
 git-sign-on-push = "~signed() & mine()"
+
+[working-copy]
+eol-conversion = "input"  # store text with LF line endings, as .gitattributes asks git to
 ```
 
 With this, `jj git push` signs every unsigned commit of yours before it leaves the machine, so every commit that reaches GitHub is signed.
 Commits made with git are signed by git's own settings, as before.
 To check signatures locally, set `signing.backends.ssh.allowed-signers` to the same allowed-signers file as git's `gpg.ssh.allowedSignersFile`.
+`eol-conversion` applies only to files jj reads after it is set, so set it before creating or cloning a repository.
 
 ### Trunk-based development
 
