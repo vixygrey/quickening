@@ -9,7 +9,7 @@ All of them share one palette, one type system, and one voice, set in the estate
 | | |
 | --- | --- |
 | **Name** | {{display_name}} |
-| **Room** | *{{room}}* |
+| **Room** | {{room}} |
 | **Glyph** | {{glyph}} |
 | **Hook** | {{hook}} |
 
@@ -32,6 +32,6 @@ Don't copy them here, so they can't drift.
 
 ## Voice
 
-- The GitHub description starts with {{glyph}}, then a short gothic hook, then a plain sentence saying what {{display_name}} actually is.
+- The GitHub description starts with the glyph above, then the hook, a short gothic line, then a plain sentence saying what {{display_name}} actually is.
 - Keep it dry and witty rather than edgy.
 - Never let the theme hide technical facts, and follow the master guide's [Theme rules](https://github.com/{{owner}}/{{owner}}/blob/main/.assets/BRAND.md#theme-rules).
