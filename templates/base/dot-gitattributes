@@ -3,3 +3,17 @@
 # jj doesn't read this file: jj users set `working-copy.eol-conversion = "input"`
 # in their jj configuration, before creating or cloning a repository.
 * text=auto eol=lf
+
+# Label each change in `git diff` with the Markdown heading it falls under.
+*.md diff=markdown
+
+# Never text: no line-ending conversion and no text diffs.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.pdf binary

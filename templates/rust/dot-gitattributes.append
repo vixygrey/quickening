@@ -1,0 +1,6 @@
+# Rust
+# Label each change in `git diff` with its function, impl, or struct.
+*.rs diff=rust
+# GitHub collapses the lockfile in pull request diffs and leaves it out of the
+# language statistics.
+Cargo.lock linguist-generated=true
