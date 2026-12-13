@@ -1,0 +1,11 @@
+# Decision records
+
+Each record captures one design decision: its context, the decision, and its consequences.
+Documents cite records by their id, for example "ADR-0001".
+An accepted record changes only through a new one that supersedes it.
+To add one, copy [0000-template.md](0000-template.md) to the next number and add a row below.
+
+| ADR | Decision | Status |
+| :--- | :--- | :--- |
+| [0001](0001-record-decisions.md) | Quickening records its design decisions as numbered ADRs | Accepted |
+| [0002](0002-template-layout.md) | Templates are embedded files layered by kind, with no template engine or dependencies | Accepted |

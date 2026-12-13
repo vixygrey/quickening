@@ -1,0 +1,18 @@
+[package]
+name = "quickening"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "Scaffolds new projects for the estate: AGENTS.md, brand guide, decision records, and editor and git config."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/vixygrey/quickening"
+categories = ["command-line-utilities", "development-tools"]
+keywords = ["scaffold", "template", "agents", "adr"]
+include = ["src/**", "templates/**", "build.rs", "Cargo.toml", "README.md"]
+
+[dependencies]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

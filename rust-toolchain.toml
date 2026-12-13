@@ -1,0 +1,4 @@
+# The pinned toolchain is also the MSRV. Move it to the latest stable release.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]

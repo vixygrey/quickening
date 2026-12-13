@@ -1,0 +1,610 @@
+//! Quickening scaffolds new projects for the estate.
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+
+include!(concat!(env!("OUT_DIR"), "/templates.rs"));
+
+/// Every kind the scaffolder knows, with a one-line summary for `quickening kinds`.
+const KINDS: &[(&str, &str)] = &[
+    ("base", "Language-agnostic: the shared files only"),
+    (
+        "rust",
+        "The shared files plus a Cargo package pinned to the local toolchain",
+    ),
+    (
+        "typescript",
+        "The shared files plus a strict TypeScript package",
+    ),
+];
+
+const DEFAULT_OWNER: &str = "vixygrey";
+const UNDECIDED: &str = "_to be decided_";
+
+const USAGE: &str = "\
+Scaffold a new project with AGENTS.md, a brand guide, decision records,
+.gitignore and .editorconfig.
+
+Usage:
+  quickening new <name> [options]
+  quickening kinds
+  quickening --help | --version
+
+Options for `new`:
+  --kind <kind>          base, rust, or typescript (default: base)
+  --glyph <glyph>        The project's glyph, for example 🌿
+  --room <room>          The project's room in the estate, for example \"the grounds\"
+  --hook <text>          A short line under the name
+  --description <text>   One or two sentences on what the project is
+  --owner <owner>        GitHub owner for links (default: vixygrey)
+  --into <dir>           Where to create the project (default: ./<name>)
+  --no-git               Don't run `git init`
+";
+
+#[derive(Debug)]
+enum Error {
+    Usage(String),
+    NotEmpty(PathBuf),
+    Io { path: PathBuf, source: io::Error },
+    GitInit { path: PathBuf, detail: String },
+    Unfilled { file: String, marker: String },
+    NoRustc,
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::Usage(message) => {
+                write!(f, "{message}\nRun `quickening --help` to see the usage.")
+            }
+            Error::NotEmpty(path) => write!(
+                f,
+                "{} already exists and is not empty, so nothing was written.\n\
+                 Choose another name, or pass --into with an empty or new directory.",
+                path.display()
+            ),
+            Error::Io { path, source } => write!(
+                f,
+                "Could not write {}: {source}.\n\
+                 Check that the directory is writable, then run the command again.",
+                path.display()
+            ),
+            Error::GitInit { path, detail } => write!(
+                f,
+                "The files were written to {}, but `git init` failed: {detail}.\n\
+                 Run `git init -b main` there yourself, or pass --no-git next time.",
+                path.display()
+            ),
+            Error::Unfilled { file, marker } => write!(
+                f,
+                "Template {file} still contains {marker} after rendering, so nothing was written.\n\
+                 This is a bug in Quickening's templates; please report it."
+            ),
+            Error::NoRustc => write!(
+                f,
+                "A Rust project pins the local toolchain, but `rustc --version` didn't run, so nothing was written.\n\
+                 Install Rust with rustup, or choose --kind base."
+            ),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum Cli {
+    Help,
+    Version,
+    Kinds,
+    New(Options),
+}
+
+#[derive(Debug, PartialEq)]
+struct Options {
+    name: String,
+    kind: String,
+    glyph: Option<String>,
+    room: Option<String>,
+    hook: Option<String>,
+    description: Option<String>,
+    owner: String,
+    into: Option<PathBuf>,
+    git: bool,
+}
+
+fn parse(args: &[String]) -> Result<Cli, Error> {
+    let Some(first) = args.first() else {
+        return Ok(Cli::Help);
+    };
+    match first.as_str() {
+        "-h" | "--help" | "help" => return Ok(Cli::Help),
+        "-V" | "--version" => return Ok(Cli::Version),
+        "kinds" => return Ok(Cli::Kinds),
+        "new" => {}
+        other => return Err(Error::Usage(format!("Unknown command `{other}`."))),
+    }
+
+    let mut name = None;
+    let mut options = Options {
+        name: String::new(),
+        kind: "base".into(),
+        glyph: None,
+        room: None,
+        hook: None,
+        description: None,
+        owner: DEFAULT_OWNER.into(),
+        into: None,
+        git: true,
+    };
+
+    let mut rest = args[1..].iter();
+    while let Some(arg) = rest.next() {
+        let mut value = |flag: &str| {
+            rest.next()
+                .cloned()
+                .ok_or_else(|| Error::Usage(format!("{flag} needs a value.")))
+        };
+        match arg.as_str() {
+            "--kind" => options.kind = value("--kind")?,
+            "--glyph" => options.glyph = Some(value("--glyph")?),
+            "--room" => options.room = Some(value("--room")?),
+            "--hook" => options.hook = Some(value("--hook")?),
+            "--description" => options.description = Some(value("--description")?),
+            "--owner" => options.owner = value("--owner")?,
+            "--into" => options.into = Some(PathBuf::from(value("--into")?)),
+            "--no-git" => options.git = false,
+            flag if flag.starts_with('-') => {
+                return Err(Error::Usage(format!("Unknown option `{flag}`.")));
+            }
+            positional => {
+                if name.replace(positional.to_string()).is_some() {
+                    return Err(Error::Usage(format!(
+                        "Unexpected extra argument `{positional}`; `new` takes one name."
+                    )));
+                }
+            }
+        }
+    }
+
+    options.name = name.ok_or_else(|| Error::Usage("`new` needs a project name.".into()))?;
+    validate(&options)?;
+    Ok(Cli::New(options))
+}
+
+fn validate(options: &Options) -> Result<(), Error> {
+    let name = &options.name;
+    let plain = name
+        .chars()
+        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    let starts_with_letter = name.chars().next().is_some_and(|c| c.is_ascii_lowercase());
+    if !plain || !starts_with_letter || name.ends_with('-') || name.contains("--") {
+        return Err(Error::Usage(format!(
+            "`{name}` can't be used as a project name. Use lowercase letters, digits, \
+             and single hyphens, starting with a letter, because it becomes the package name."
+        )));
+    }
+
+    if !KINDS.iter().any(|(kind, _)| *kind == options.kind) {
+        let known: Vec<&str> = KINDS.iter().map(|(kind, _)| *kind).collect();
+        return Err(Error::Usage(format!(
+            "Unknown kind `{}`. Choose one of: {}.",
+            options.kind,
+            known.join(", ")
+        )));
+    }
+
+    let owner_ok = !options.owner.is_empty()
+        && options
+            .owner
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-');
+    if !owner_ok {
+        return Err(Error::Usage(format!(
+            "`{}` isn't a valid GitHub owner. Use letters, digits, and hyphens.",
+            options.owner
+        )));
+    }
+
+    let texts = [
+        ("--glyph", &options.glyph),
+        ("--room", &options.room),
+        ("--hook", &options.hook),
+        ("--description", &options.description),
+    ];
+    for (flag, text) in texts {
+        if let Some(text) = text {
+            if text.trim().is_empty() {
+                return Err(Error::Usage(format!("{flag} can't be empty.")));
+            }
+            if text.contains(['\n', '\r', '|']) || text.contains("{{") {
+                return Err(Error::Usage(format!(
+                    "{flag} can't contain line breaks, `|`, or `{{{{`, \
+                     because the value is placed in Markdown tables and templates."
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The toolchain version a new Rust project pins, read from the local `rustc`.
+fn local_rust_version() -> Option<String> {
+    let output = Command::new("rustc").arg("--version").output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8(output.stdout).ok()?;
+    let version = text.split_whitespace().nth(1)?;
+    version
+        .chars()
+        .all(|c| c.is_ascii_digit() || c == '.')
+        .then(|| version.to_string())
+}
+
+/// Today's date as YYYY-MM-DD in UTC, from the system clock.
+fn today() -> String {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or(0);
+    civil_date(seconds / 86_400)
+}
+
+/// Converts days since 1970-01-01 to a calendar date (Howard Hinnant's algorithm).
+fn civil_date(days: u64) -> String {
+    let z = days as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
+/// Turns a template path into an output path: `dot-` at the start of a component becomes `.`.
+fn output_path(template: &str) -> String {
+    template
+        .split('/')
+        .map(|part| match part.strip_prefix("dot-") {
+            Some(rest) => format!(".{rest}"),
+            None => part.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// Renders every file for a kind: base first, then the kind's own layer on top.
+///
+/// Within a layer, `_fragments/<key>.md` fills `{{fragment:<key>}}`, a file ending in
+/// `.append` is added to the end of the same file from an earlier layer, and any other
+/// file is written as is (replacing an earlier layer's file of the same path).
+fn render(kind: &str, vars: &BTreeMap<&str, String>) -> Result<BTreeMap<String, String>, Error> {
+    let layers: Vec<&str> = if kind == "base" {
+        vec!["base"]
+    } else {
+        vec!["base", kind]
+    };
+
+    let mut files: BTreeMap<String, String> = BTreeMap::new();
+    let mut fragments: BTreeMap<String, String> = BTreeMap::new();
+
+    for layer in layers {
+        let prefix = format!("{layer}/");
+        let mut appends = Vec::new();
+        for (path, content) in TEMPLATES {
+            let Some(relative) = path.strip_prefix(&prefix) else {
+                continue;
+            };
+            if let Some(fragment) = relative.strip_prefix("_fragments/") {
+                let key = fragment.trim_end_matches(".md").to_string();
+                fragments.insert(key, content.trim_end().to_string());
+            } else if let Some(target) = relative.strip_suffix(".append") {
+                appends.push((output_path(target), *content));
+            } else {
+                files.insert(output_path(relative), (*content).to_string());
+            }
+        }
+        for (target, content) in appends {
+            let file = files.entry(target).or_default();
+            if !file.is_empty() && !file.ends_with("\n\n") {
+                file.push('\n');
+            }
+            file.push_str(content);
+        }
+    }
+
+    for (path, content) in &mut files {
+        for (key, fragment) in &fragments {
+            *content = content.replace(&format!("{{{{fragment:{key}}}}}"), fragment);
+        }
+        for (key, value) in vars {
+            *content = content.replace(&format!("{{{{{key}}}}}"), value);
+        }
+        if let Some(start) = content.find("{{") {
+            let end = content[start..]
+                .find("}}")
+                .map_or(content.len(), |e| start + e + 2);
+            return Err(Error::Unfilled {
+                file: path.clone(),
+                marker: content[start..end].to_string(),
+            });
+        }
+    }
+    Ok(files)
+}
+
+fn variables(options: &Options) -> Result<BTreeMap<&'static str, String>, Error> {
+    let undecided = |value: &Option<String>| value.clone().unwrap_or_else(|| UNDECIDED.to_string());
+
+    let mut vars = BTreeMap::new();
+    vars.insert("name", options.name.clone());
+    vars.insert("owner", options.owner.clone());
+    vars.insert("glyph", undecided(&options.glyph));
+    vars.insert("room", undecided(&options.room));
+    vars.insert("hook", undecided(&options.hook));
+    vars.insert(
+        "description",
+        options.description.clone().unwrap_or_else(|| {
+            format!("{} has not been described yet. Replace this line with one or two sentences on what it is.", options.name)
+        }),
+    );
+    vars.insert("date", today());
+
+    if options.kind == "rust" {
+        let version = local_rust_version().ok_or(Error::NoRustc)?;
+        vars.insert("rust_version", version);
+    }
+    Ok(vars)
+}
+
+fn write_files(root: &Path, files: &BTreeMap<String, String>) -> Result<(), Error> {
+    let io_error = |path: &Path| {
+        let path = path.to_path_buf();
+        move |source| Error::Io { path, source }
+    };
+    match fs::read_dir(root) {
+        Ok(mut entries) => {
+            if entries.next().is_some() {
+                return Err(Error::NotEmpty(root.to_path_buf()));
+            }
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(io_error(root)(e)),
+    }
+    for (relative, content) in files {
+        let path = root.join(relative);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(io_error(parent))?;
+        }
+        fs::write(&path, content).map_err(io_error(&path))?;
+    }
+    Ok(())
+}
+
+fn git_init(root: &Path) -> Result<(), Error> {
+    let failure = |detail: String| Error::GitInit {
+        path: root.to_path_buf(),
+        detail,
+    };
+    let output = Command::new("git")
+        .args(["init", "--quiet", "--initial-branch=main"])
+        .current_dir(root)
+        .output()
+        .map_err(|e| failure(e.to_string()))?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(failure(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        ))
+    }
+}
+
+fn create(options: &Options) -> Result<(), Error> {
+    let vars = variables(options)?;
+    let mut notes: Vec<String> = Vec::new();
+    let files = render(&options.kind, &vars)?;
+    let root = options
+        .into
+        .clone()
+        .unwrap_or_else(|| PathBuf::from(&options.name));
+
+    write_files(&root, &files)?;
+    if options.git {
+        git_init(&root)?;
+    }
+
+    if options.kind == "typescript" {
+        notes.push("Install the compiler: npm install --save-dev typescript @types/node".into());
+    }
+    if [&options.glyph, &options.room, &options.hook]
+        .iter()
+        .any(|v| v.is_none())
+    {
+        notes.push("Fill in the parts marked \"to be decided\" in .assets/BRAND.md.".into());
+    }
+    if options.description.is_none() {
+        notes.push("Describe the project in AGENTS.md under \"What this project is\".".into());
+    }
+
+    println!(
+        "Created {} ({}) in {}, {} files.",
+        options.name,
+        options.kind,
+        root.display(),
+        files.len()
+    );
+    for file in files.keys() {
+        println!("  {file}");
+    }
+    if !notes.is_empty() {
+        println!("\nNext:");
+        for note in notes {
+            println!("  - {note}");
+        }
+    }
+    Ok(())
+}
+
+fn run(args: &[String]) -> Result<(), Error> {
+    match parse(args)? {
+        Cli::Help => print!("{USAGE}"),
+        Cli::Version => println!("quickening {}", env!("CARGO_PKG_VERSION")),
+        Cli::Kinds => {
+            for (kind, summary) in KINDS {
+                println!("{kind:<12}{summary}");
+            }
+        }
+        Cli::New(options) => create(&options)?,
+    }
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(&args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn options(kind: &str) -> Options {
+        match parse(&args(&[
+            "new",
+            "sample",
+            "--kind",
+            kind,
+            "--glyph",
+            "🌱",
+            "--room",
+            "the nursery",
+        ])) {
+            Ok(Cli::New(options)) => options,
+            other => panic!("expected new, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn every_kind_renders_with_no_unfilled_markers() {
+        for (kind, _) in KINDS {
+            let vars = variables(&options(kind)).unwrap();
+            let files = render(kind, &vars).unwrap_or_else(|e| panic!("{kind}: {e}"));
+            for (path, content) in &files {
+                assert!(
+                    !content.contains("{{"),
+                    "{kind}/{path} has an unfilled marker"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn base_has_the_shared_files() {
+        let vars = variables(&options("base")).unwrap();
+        let files = render("base", &vars).unwrap();
+        for path in [
+            "AGENTS.md",
+            ".assets/BRAND.md",
+            "docs/decisions/README.md",
+            "docs/decisions/0000-template.md",
+            "docs/decisions/0001-record-decisions.md",
+            ".gitignore",
+            ".editorconfig",
+        ] {
+            assert!(files.contains_key(path), "missing {path}");
+        }
+        assert!(
+            !files
+                .keys()
+                .any(|p| p.contains("dot-") || p.contains("_fragments") || p.ends_with(".append"))
+        );
+    }
+
+    #[test]
+    fn kinds_layer_on_top_of_base() {
+        let vars = variables(&options("rust")).unwrap();
+        let files = render("rust", &vars).unwrap();
+        assert!(files[".gitignore"].contains(".env") && files[".gitignore"].contains("/target/"));
+        assert!(files[".editorconfig"].contains("[*.rs]"));
+        assert!(files["AGENTS.md"].contains("## Rust checks"));
+        assert!(!files["AGENTS.md"].contains("Write the commands that run every check"));
+        assert!(files.contains_key("Cargo.toml") && files.contains_key("src/main.rs"));
+
+        let vars = variables(&options("typescript")).unwrap();
+        let files = render("typescript", &vars).unwrap();
+        assert!(files[".gitignore"].contains("node_modules/"));
+        assert!(files["AGENTS.md"].contains("## TypeScript checks"));
+    }
+
+    #[test]
+    fn values_reach_the_brand_guide() {
+        let vars = variables(&options("base")).unwrap();
+        let files = render("base", &vars).unwrap();
+        assert!(files[".assets/BRAND.md"].contains("| **Room** | *the nursery* |"));
+        assert!(files[".assets/BRAND.md"].contains("| **Hook** | _to be decided_ |"));
+    }
+
+    #[test]
+    fn dot_prefix_becomes_a_dot() {
+        assert_eq!(output_path("dot-assets/BRAND.md"), ".assets/BRAND.md");
+        assert_eq!(output_path("dot-gitignore"), ".gitignore");
+        assert_eq!(output_path("docs/dotted.md"), "docs/dotted.md");
+    }
+
+    #[test]
+    fn names_must_be_plain() {
+        for bad in ["Sample", "1sample", "sam_ple", "sample-", "sam--ple", ""] {
+            assert!(
+                parse(&args(&["new", bad])).is_err(),
+                "{bad:?} should be refused"
+            );
+        }
+        assert!(parse(&args(&["new", "hedge-witch2"])).is_ok());
+    }
+
+    #[test]
+    fn unsafe_text_is_refused() {
+        assert!(parse(&args(&["new", "sample", "--hook", "a | b"])).is_err());
+        assert!(parse(&args(&["new", "sample", "--room", "{{name}}"])).is_err());
+        assert!(parse(&args(&["new", "sample", "--kind", "go"])).is_err());
+        assert!(parse(&args(&["new", "sample", "--glyph"])).is_err());
+    }
+
+    #[test]
+    fn civil_dates_are_right() {
+        assert_eq!(civil_date(0), "1970-01-01");
+        assert_eq!(civil_date(11_016), "2000-02-29");
+        assert_eq!(civil_date(20_800), "2026-12-13");
+    }
+
+    #[test]
+    fn writes_into_a_new_directory_and_refuses_a_full_one() {
+        let root = std::env::temp_dir().join(format!("quickening-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let vars = variables(&options("base")).unwrap();
+        let files = render("base", &vars).unwrap();
+        write_files(&root, &files).unwrap();
+        assert!(root.join(".assets/BRAND.md").is_file());
+        assert!(matches!(
+            write_files(&root, &files),
+            Err(Error::NotEmpty(_))
+        ));
+        fs::remove_dir_all(&root).unwrap();
+    }
+}

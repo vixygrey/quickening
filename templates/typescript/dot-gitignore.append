@@ -1,0 +1,8 @@
+# Node / TypeScript
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# AWS CDK
+cdk.out/

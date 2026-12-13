@@ -1,0 +1,5 @@
+# Rust / Cargo
+# Commit Cargo.lock for binaries; reconsider for a library-only crate.
+/target/
+**/*.rs.bk
+*.pdb
