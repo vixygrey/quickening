@@ -8,7 +8,7 @@ cargo test --workspace --locked
 
 Run all three before every pull request; CI, once it exists, runs the same commands.
 
-- Rust 2024 edition. The toolchain, which is also the MSRV, is pinned in `rust-toolchain.toml` at the latest stable release.
+- Rust 2024 edition. `rust-toolchain.toml` pins the Rust release the project builds with, and Dependabot moves it to each new stable release. `Cargo.toml`'s `rust-version` is the oldest Rust the project supports; raise it only when the code needs a newer release.
 - Every error is typed and carries what happened, why, and what to do next.
 - No `unwrap()` or `expect()` outside tests, except for invariants documented in a comment.
 - An `#[allow(...)]` needs a comment explaining why the lint is wrong in that exact place.

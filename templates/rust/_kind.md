@@ -1,1 +1,1 @@
-The shared files plus a Cargo package pinned to the local toolchain
+The shared files plus a Cargo package on a pinned Rust release that Dependabot keeps current

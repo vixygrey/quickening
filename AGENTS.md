@@ -84,6 +84,7 @@ Every change, including documentation, starts with a GitHub issue.
 4. **Link everything back:** commits reference the issue in a `Refs: #N` footer, and the pull request closes it with `Closes #N`.
 
 If you cannot create or find an issue, stop and ask a human to create one. Do not start the work without it.
+The one exception is Dependabot's update pull requests, which describe themselves.
 
 ### Atomic commits
 
@@ -125,7 +126,7 @@ cargo test --workspace --locked
 
 Run all three before every pull request; CI, once it exists, runs the same commands.
 
-- Rust 2024 edition. The toolchain, which is also the MSRV, is pinned in `rust-toolchain.toml` at the latest stable release.
+- Rust 2024 edition. `rust-toolchain.toml` pins the Rust release the project builds with, and Dependabot moves it to each new stable release. `Cargo.toml`'s `rust-version` is the oldest Rust the project supports; raise it only when the code needs a newer release. New Rust projects start on the release pinned here ([ADR-0006](docs/decisions/0006-rust-toolchain-pin.md)).
 - Every error is typed and carries what happened, why, and what to do next.
 - No `unwrap()` or `expect()` outside tests, except for invariants documented in a comment.
 - An `#[allow(...)]` needs a comment explaining why the lint is wrong in that exact place.

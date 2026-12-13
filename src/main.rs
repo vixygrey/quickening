@@ -10,6 +10,8 @@ use std::process::{Command, ExitCode};
 #[cfg(test)]
 mod layout;
 
+// `RUST_TOOLCHAIN` and `RUST_VERSION`: the Rust release Quickening pins, such as `1.100.1`,
+// and its major and minor, such as `1.100`; a new Rust project starts on them (ADR-0006).
 // `KINDS`: every kind, from the folders in `templates/`, as (name, summary), `base` first.
 // `TEMPLATES`: every template file, as (path under `templates/`, contents).
 include!(concat!(env!("OUT_DIR"), "/templates.rs"));
@@ -50,7 +52,6 @@ enum Error {
     Io { path: PathBuf, source: io::Error },
     GitInit { path: PathBuf, detail: String },
     Unfilled { file: String, marker: String },
-    NoRustc,
 }
 
 impl fmt::Display for Error {
@@ -82,11 +83,6 @@ impl fmt::Display for Error {
                 "Template {file} contains {marker}, which nothing fills, so nothing was written.\n\
                  This is a bug in Quickening's templates; please report it. \
                  (A template writes `{{{{{{{{` for a literal `{{{{`.)"
-            ),
-            Error::NoRustc => write!(
-                f,
-                "A Rust project pins the local toolchain, but `rustc --version` didn't run, so nothing was written.\n\
-                 Install Rust with rustup, or choose --kind base."
             ),
         }
     }
@@ -250,20 +246,6 @@ fn validate(options: &Options) -> Result<(), Error> {
     Ok(())
 }
 
-/// The toolchain version a new Rust project pins, read from the local `rustc`.
-fn local_rust_version() -> Option<String> {
-    let output = Command::new("rustc").arg("--version").output().ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let text = String::from_utf8(output.stdout).ok()?;
-    let version = text.split_whitespace().nth(1)?;
-    version
-        .chars()
-        .all(|c| c.is_ascii_digit() || c == '.')
-        .then(|| version.to_string())
-}
-
 /// Today's date as YYYY-MM-DD in UTC, from the system clock.
 fn today() -> String {
     let seconds = std::time::SystemTime::now()
@@ -400,7 +382,7 @@ fn derived_display_name(name: &str) -> String {
         .unwrap_or_default()
 }
 
-fn variables(options: &Options) -> Result<BTreeMap<&'static str, String>, Error> {
+fn variables(options: &Options) -> BTreeMap<&'static str, String> {
     let undecided = |value: &Option<String>| value.clone().unwrap_or_else(|| UNDECIDED.to_string());
     let display_name = options
         .display_name
@@ -427,10 +409,10 @@ fn variables(options: &Options) -> Result<BTreeMap<&'static str, String>, Error>
     vars.insert("date", today());
 
     if options.kind == "rust" {
-        let version = local_rust_version().ok_or(Error::NoRustc)?;
-        vars.insert("rust_version", version);
+        vars.insert("rust_toolchain", RUST_TOOLCHAIN.to_string());
+        vars.insert("rust_version", RUST_VERSION.to_string());
     }
-    Ok(vars)
+    vars
 }
 
 fn write_files(root: &Path, files: &BTreeMap<String, String>) -> Result<(), Error> {
@@ -477,7 +459,7 @@ fn git_init(root: &Path) -> Result<(), Error> {
 }
 
 fn create(options: &Options) -> Result<(), Error> {
-    let vars = variables(options)?;
+    let vars = variables(options);
     let mut notes: Vec<String> = Vec::new();
     let files = render(&options.kind, &vars)?;
     let root = options
@@ -574,7 +556,7 @@ mod tests {
     #[test]
     fn every_kind_renders_with_no_unfilled_markers() {
         for (kind, _) in KINDS {
-            let vars = variables(&options(kind)).unwrap();
+            let vars = variables(&options(kind));
             let files = render(kind, &vars).unwrap_or_else(|e| panic!("{kind}: {e}"));
             for (path, content) in &files {
                 assert!(
@@ -587,7 +569,7 @@ mod tests {
 
     #[test]
     fn base_has_the_shared_files() {
-        let vars = variables(&options("base")).unwrap();
+        let vars = variables(&options("base"));
         let files = render("base", &vars).unwrap();
         for path in [
             "AGENTS.md",
@@ -614,7 +596,7 @@ mod tests {
 
     #[test]
     fn issue_forms_have_their_name_title_and_label() {
-        let vars = variables(&options("base")).unwrap();
+        let vars = variables(&options("base"));
         let files = render("base", &vars).unwrap();
         for (form, name, label) in [
             ("grievance", "Grievance (bug report)", Some("bug")),
@@ -651,10 +633,10 @@ mod tests {
     /// Quickening uses the same `.github/` files it writes, so they can't drift apart.
     #[test]
     fn quickenings_own_github_files_match_what_it_generates() {
-        let Ok(Cli::New(options)) = parse(&args(&["new", "quickening"])) else {
-            panic!("`new quickening` should parse");
+        let Ok(Cli::New(options)) = parse(&args(&["new", "quickening", "--kind", "rust"])) else {
+            panic!("`new quickening --kind rust` should parse");
         };
-        let files = render("base", &variables(&options).unwrap()).unwrap();
+        let files = render("rust", &variables(&options)).unwrap();
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let generated: Vec<_> = files.keys().filter(|p| p.starts_with(".github/")).collect();
         assert!(!generated.is_empty());
@@ -670,7 +652,7 @@ mod tests {
 
     #[test]
     fn kinds_layer_on_top_of_base() {
-        let vars = variables(&options("rust")).unwrap();
+        let vars = variables(&options("rust"));
         let files = render("rust", &vars).unwrap();
         assert!(files[".gitignore"].contains(".env") && files[".gitignore"].contains("/target/"));
         assert!(files[".editorconfig"].contains("[*.rs]"));
@@ -678,7 +660,7 @@ mod tests {
         assert!(!files["AGENTS.md"].contains("Write the commands that run every check"));
         assert!(files.contains_key("Cargo.toml") && files.contains_key("src/main.rs"));
 
-        let vars = variables(&options("typescript")).unwrap();
+        let vars = variables(&options("typescript"));
         let files = render("typescript", &vars).unwrap();
         assert!(files[".gitignore"].contains("node_modules/"));
         assert!(files["AGENTS.md"].contains("## TypeScript checks"));
@@ -686,7 +668,7 @@ mod tests {
 
     #[test]
     fn values_reach_the_brand_guide() {
-        let vars = variables(&options("base")).unwrap();
+        let vars = variables(&options("base"));
         let files = render("base", &vars).unwrap();
         assert!(files[".assets/BRAND.md"].contains("| **Room** | *the nursery* |"));
         assert!(files[".assets/BRAND.md"].contains("| **Hook** | _to be decided_ |"));
@@ -696,7 +678,7 @@ mod tests {
     fn theme_rules_link_to_the_owners_master_guide() {
         let mut options = options("base");
         options.owner = "someone".into();
-        let vars = variables(&options).unwrap();
+        let vars = variables(&options);
         let files = render("base", &vars).unwrap();
         let link = "https://github.com/someone/someone/blob/main/.assets/BRAND.md#theme-rules";
         for path in ["AGENTS.md", ".assets/BRAND.md"] {
@@ -734,12 +716,12 @@ mod tests {
 
     #[test]
     fn repo_defaults_to_the_name_and_is_validated() {
-        assert_eq!(variables(&options("base")).unwrap()["repo"], "sample");
+        assert_eq!(variables(&options("base"))["repo"], "sample");
 
         let Ok(Cli::New(options)) = parse(&args(&["new", "sample", "--repo", "sample-mcp"])) else {
             panic!("--repo sample-mcp should be accepted");
         };
-        let vars = variables(&options).unwrap();
+        let vars = variables(&options);
         assert_eq!(vars["repo"], "sample-mcp");
         let files = render("base", &vars).unwrap();
         assert!(
@@ -769,7 +751,7 @@ mod tests {
                 let Ok(Cli::New(options)) = parse(&args(&list)) else {
                     panic!("{list:?} should parse");
                 };
-                let files = render(kind, &variables(&options).unwrap()).unwrap();
+                let files = render(kind, &variables(&options)).unwrap();
                 let brand = &files[".assets/BRAND.md"];
                 assert!(
                     brand.starts_with(&format!("# {display} brand guide\n")),
@@ -935,6 +917,60 @@ mod tests {
     }
 
     #[test]
+    fn rust_projects_start_on_quickenings_pinned_release() {
+        assert_eq!(
+            layout::pinned_release(include_str!("../rust-toolchain.toml")).unwrap(),
+            (RUST_TOOLCHAIN.to_string(), RUST_VERSION.to_string())
+        );
+        let files = render("rust", &variables(&options("rust"))).unwrap();
+        assert!(
+            files["rust-toolchain.toml"].contains(&format!("channel = \"{RUST_TOOLCHAIN}\"\n"))
+        );
+        assert!(files["Cargo.toml"].contains(&format!("rust-version = \"{RUST_VERSION}\"\n")));
+        for (kind, ecosystems) in [
+            ("base", &[][..]),
+            ("rust", &["cargo", "rust-toolchain"][..]),
+            ("typescript", &["npm"][..]),
+        ] {
+            let files = render(kind, &variables(&options(kind))).unwrap();
+            let Some(dependabot) = files.get(".github/dependabot.yml") else {
+                assert!(ecosystems.is_empty(), "{kind} has no dependabot.yml");
+                continue;
+            };
+            assert!(
+                !ecosystems.is_empty(),
+                "{kind} shouldn't have a dependabot.yml"
+            );
+            let found: Vec<&str> = dependabot
+                .lines()
+                .filter_map(|line| line.trim().strip_prefix("- package-ecosystem: "))
+                .collect();
+            assert_eq!(found, ecosystems, "{kind}");
+        }
+    }
+
+    #[test]
+    fn only_a_quoted_release_can_be_pinned() {
+        let pin =
+            |channel: &str| layout::pinned_release(&format!("[toolchain]\nchannel = {channel}\n"));
+        assert_eq!(
+            pin("\"1.100.1\"").unwrap(),
+            ("1.100.1".into(), "1.100".into())
+        );
+        for bad in [
+            "\"stable\"",
+            "\"1.100\"",
+            "\"1.100.0-nightly\"",
+            "1.100.1",
+            "\"\"",
+        ] {
+            assert!(pin(bad).is_err(), "{bad} should be refused");
+        }
+        assert!(layout::pinned_release("[toolchain]\n").is_err());
+        assert!(layout::pinned_release("channel = \"1.1.1\"\nchannel = \"1.1.2\"\n").is_err());
+    }
+
+    #[test]
     fn civil_dates_are_right() {
         assert_eq!(civil_date(0), "1970-01-01");
         assert_eq!(civil_date(11_016), "2000-02-29");
@@ -945,7 +981,7 @@ mod tests {
     fn writes_into_a_new_directory_and_refuses_a_full_one() {
         let root = std::env::temp_dir().join(format!("quickening-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let vars = variables(&options("base")).unwrap();
+        let vars = variables(&options("base"));
         let files = render("base", &vars).unwrap();
         write_files(&root, &files).unwrap();
         assert!(root.join(".assets/BRAND.md").is_file());
