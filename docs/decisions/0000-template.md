@@ -1,7 +1,7 @@
 # ADR-NNNN: The decision, stated as a sentence
 
 **Status:** Proposed
-**Date:** YYYY-MM-DD
+**Date:** YYYY-MM-DD, in UTC
 **Refs:** Related records, issues, or measurements
 
 ## Context
