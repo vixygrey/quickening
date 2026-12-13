@@ -82,6 +82,7 @@ Every change, including documentation, starts with a GitHub issue.
 4. **Link everything back:** commits reference the issue in a `Refs: #N` footer, and the pull request closes it with `Closes #N`.
 
 If you cannot create or find an issue, stop and ask a human to create one. Do not start the work without it.
+The one exception is Dependabot's update pull requests, which describe themselves.
 
 ### Atomic commits
 

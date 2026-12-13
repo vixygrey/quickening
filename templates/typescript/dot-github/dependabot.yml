@@ -1,0 +1,15 @@
+# Dependabot keeps the packages in package-lock.json current. Add `github-actions` here
+# when the project has a workflow.
+#
+# The cooldown means a version is not adopted the day it is published.
+# Security updates ignore the cooldown.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "build(deps)"

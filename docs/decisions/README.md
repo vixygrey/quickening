@@ -12,3 +12,4 @@ To add one, copy [0000-template.md](0000-template.md) to the next number and add
 | [0003](0003-theme-rules-in-master-guide.md) | The estate's theme rules live in the master guide, and rooms link to them | Accepted |
 | [0004](0004-issue-and-pull-request-templates.md) | Every room files issues as a Grievance, Petition, or Writ, and shares one pull request template | Accepted |
 | [0005](0005-template-layout.md) | Templates are embedded files layered by kind, with kinds read from their folders and an escape for `{{` | Accepted |
+| [0006](0006-rust-toolchain-pin.md) | New Rust projects start on Quickening's pinned Rust release, and Dependabot keeps every pin current | Accepted |
