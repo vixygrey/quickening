@@ -37,7 +37,9 @@ Usage:
 Options for `new`:
   --kind <kind>          base, rust, or typescript (default: base)
   --glyph <glyph>        The project's glyph, for example 🌿
-  --room <room>          The project's room in the estate, for example \"the grounds\"
+  --room <room>          The project's room: its place in the estate, the shared
+                         theme across the owner's repositories, for example
+                         \"the grounds\"
   --hook <text>          A short line under the name
   --description <text>   One or two sentences on what the project is
   --owner <owner>        GitHub owner for links (default: vixygrey)
@@ -558,6 +560,20 @@ mod tests {
         let files = render("base", &vars).unwrap();
         assert!(files[".assets/BRAND.md"].contains("| **Room** | *the nursery* |"));
         assert!(files[".assets/BRAND.md"].contains("| **Hook** | _to be decided_ |"));
+    }
+
+    #[test]
+    fn theme_rules_link_to_the_owners_master_guide() {
+        let mut options = options("base");
+        options.owner = "someone".into();
+        let vars = variables(&options).unwrap();
+        let files = render("base", &vars).unwrap();
+        let link = "https://github.com/someone/someone/blob/main/.assets/BRAND.md#theme-rules";
+        for path in ["AGENTS.md", ".assets/BRAND.md"] {
+            assert!(files[path].contains(link), "{path} doesn't link to {link}");
+        }
+        assert!(files["AGENTS.md"].contains("## Theme rules"));
+        assert!(!files["AGENTS.md"].contains("Identity rules"));
     }
 
     #[test]

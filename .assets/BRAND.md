@@ -34,4 +34,4 @@ Don't copy them here, so they can't drift.
 
 - The GitHub description starts with 🌱, then a short gothic hook, then a plain sentence saying what quickening actually is.
 - Keep it dry and witty rather than edgy.
-- Never let the theme hide technical facts, and follow the Identity rules in [AGENTS.md](../AGENTS.md).
+- Never let the theme hide technical facts, and follow the master guide's [Theme rules](https://github.com/vixygrey/vixygrey/blob/main/.assets/BRAND.md#theme-rules).
