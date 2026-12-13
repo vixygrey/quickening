@@ -14,3 +14,4 @@ To add one, copy [0000-template.md](0000-template.md) to the next number and add
 | [0005](0005-template-layout.md) | Templates are embedded files layered by kind, with kinds read from their folders and an escape for `{{` | Accepted |
 | [0006](0006-rust-toolchain-pin.md) | New Rust projects start on Quickening's pinned Rust release, and Dependabot keeps every pin current | Accepted, amended by [0007](0007-rust-lockfile.md) |
 | [0007](0007-rust-lockfile.md) | A new Rust project gets its Cargo.lock from Cargo, offline and without installing Rust | Accepted |
+| [0008](0008-jj-by-default.md) | Every room uses jj by default, colocated with git, and asks before every gh command | Accepted |

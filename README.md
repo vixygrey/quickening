@@ -19,7 +19,7 @@ Quickening the tool scaffolds a new project with the conventions every room on t
 
 | File | What it is |
 | --- | --- |
-| `AGENTS.md` | General guidance for AI coding agents: writing style, a link to the estate's theme rules, "do it right the first time", issue-first trunk-based git, atomic Conventional Commits, and the checks to run |
+| `AGENTS.md` | General guidance for AI coding agents: writing style, a link to the estate's theme rules, "do it right the first time", jj by default with git as the fallback, issue-first trunk-based work, approval for every `gh` command, atomic Conventional Commits, and the checks to run |
 | `.assets/BRAND.md` | A starter brand guide: name, room, glyph, hook, motif, and asset slots, pointing to the estate's master guide for palette and type |
 | `docs/decisions/` | A decision record index, a template, and ADR-0001 |
 | `.github/` | Issue forms (Grievance for bug reports, Petition for feature requests, Writ for planned work), a private security-report link, and a pull request template |
@@ -51,7 +51,7 @@ quickening new hedgewitch --kind rust \
 | `--owner` | GitHub owner for links (default `vixygrey`) |
 | `--repo` | GitHub repository name for links, when it differs from the project name (default `<name>`) |
 | `--into` | Target directory (default `./<name>`) |
-| `--no-git` | Skip `git init` |
+| `--no-vcs` | Don't create a repository (`--no-git` also works). Otherwise the project is a colocated jj and git repository, or a git repository when jj isn't installed |
 
 `quickening kinds` lists the kinds.
 Quickening refuses to write into a directory that isn't empty, and writes nothing if any template fails to render.
