@@ -36,6 +36,8 @@ Usage:
 
 Options for `new`:
   --kind <kind>          base, rust, or typescript (default: base)
+  --display-name <text>  The name as written in prose, for example \"VixenTec\"
+                         (default: <name> with its first letter capitalized)
   --glyph <glyph>        The project's glyph, for example 🌿
   --room <room>          The project's room: its place in the estate, the shared
                          theme across the owner's repositories, for example
@@ -109,6 +111,7 @@ enum Cli {
 struct Options {
     name: String,
     kind: String,
+    display_name: Option<String>,
     glyph: Option<String>,
     room: Option<String>,
     hook: Option<String>,
@@ -135,6 +138,7 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
     let mut options = Options {
         name: String::new(),
         kind: "base".into(),
+        display_name: None,
         glyph: None,
         room: None,
         hook: None,
@@ -154,6 +158,7 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
         };
         match arg.as_str() {
             "--kind" => options.kind = value("--kind")?,
+            "--display-name" => options.display_name = Some(value("--display-name")?),
             "--glyph" => options.glyph = Some(value("--glyph")?),
             "--room" => options.room = Some(value("--room")?),
             "--hook" => options.hook = Some(value("--hook")?),
@@ -230,6 +235,7 @@ fn validate(options: &Options) -> Result<(), Error> {
     }
 
     let texts = [
+        ("--display-name", &options.display_name),
         ("--glyph", &options.glyph),
         ("--room", &options.room),
         ("--hook", &options.hook),
@@ -360,8 +366,21 @@ fn render(kind: &str, vars: &BTreeMap<&str, String>) -> Result<BTreeMap<String, 
     Ok(files)
 }
 
+/// The name as written in prose: the project name with its first letter capitalized.
+fn derived_display_name(name: &str) -> String {
+    let mut chars = name.chars();
+    chars
+        .next()
+        .map(|first| first.to_ascii_uppercase().to_string() + chars.as_str())
+        .unwrap_or_default()
+}
+
 fn variables(options: &Options) -> Result<BTreeMap<&'static str, String>, Error> {
     let undecided = |value: &Option<String>| value.clone().unwrap_or_else(|| UNDECIDED.to_string());
+    let display_name = options
+        .display_name
+        .clone()
+        .unwrap_or_else(|| derived_display_name(&options.name));
 
     let mut vars = BTreeMap::new();
     vars.insert("name", options.name.clone());
@@ -376,9 +395,10 @@ fn variables(options: &Options) -> Result<BTreeMap<&'static str, String>, Error>
     vars.insert(
         "description",
         options.description.clone().unwrap_or_else(|| {
-            format!("{} has not been described yet. Replace this line with one or two sentences on what it is.", options.name)
+            format!("{display_name} has not been described yet. Replace this line with one or two sentences on what it is.")
         }),
     );
+    vars.insert("display_name", display_name);
     vars.insert("date", today());
 
     if options.kind == "rust" {
@@ -709,6 +729,57 @@ mod tests {
             );
         }
         assert!(parse(&args(&["new", "sample", "--repo", "Dot.ted_Name-2"])).is_ok());
+    }
+
+    #[test]
+    fn prose_uses_the_display_name_and_identifiers_use_the_name() {
+        assert_eq!(derived_display_name("hedge-witch"), "Hedge-witch");
+
+        for (kind, _) in KINDS {
+            for (extra, display) in [(None, "Sample"), (Some("SampLe Co"), "SampLe Co")] {
+                let mut list = vec!["new", "sample", "--kind", kind];
+                if let Some(extra) = extra {
+                    list.extend(["--display-name", extra]);
+                }
+                let Ok(Cli::New(options)) = parse(&args(&list)) else {
+                    panic!("{list:?} should parse");
+                };
+                let files = render(kind, &variables(&options).unwrap()).unwrap();
+                let brand = &files[".assets/BRAND.md"];
+                assert!(
+                    brand.starts_with(&format!("# {display} brand guide\n")),
+                    "{kind}"
+                );
+                assert!(
+                    brand.contains(&format!("| **Name** | {display} |")),
+                    "{kind}"
+                );
+                assert!(brand.contains("`sample-masthead.png`"), "{kind}");
+                assert!(
+                    files["AGENTS.md"].contains(&format!("{display} is a room in the estate")),
+                    "{kind}"
+                );
+                assert!(
+                    files[".github/ISSUE_TEMPLATE/grievance.yml"]
+                        .contains(&format!("Something in {display} behaves wrongly")),
+                    "{kind}"
+                );
+                assert!(
+                    files["docs/decisions/0001-record-decisions.md"]
+                        .starts_with(&format!("# ADR-0001: {display} records")),
+                    "{kind}"
+                );
+                match *kind {
+                    "rust" => assert!(files["Cargo.toml"].contains("name = \"sample\"")),
+                    "typescript" => {
+                        assert!(files["package.json"].contains("\"name\": \"sample\""));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        assert!(parse(&args(&["new", "sample", "--display-name", "a | b"])).is_err());
+        assert!(parse(&args(&["new", "sample", "--display-name", " "])).is_err());
     }
 
     #[test]

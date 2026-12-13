@@ -1,5 +1,5 @@
 name: Writ (planned work)
-description: Work the maintainers have decided to do in {{name}}, such as docs, chores, refactors, and follow-ups.
+description: Work the maintainers have decided to do in {{display_name}}, such as docs, chores, refactors, and follow-ups.
 title: "writ: "
 body:
   - type: markdown

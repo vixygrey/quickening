@@ -41,10 +41,10 @@ When you change a source document, update every derived document **in the same c
 
 ## Theme rules
 
-{{name}} is a room in the estate, the shared theme across [{{owner}}](https://github.com/{{owner}})'s repositories; each repository is a room in it.
+{{display_name}} is a room in the estate, the shared theme across [{{owner}}](https://github.com/{{owner}})'s repositories; each repository is a room in it.
 Where the theme may and may not appear is set once for every room, in the [Theme rules](https://github.com/{{owner}}/{{owner}}/blob/main/.assets/BRAND.md#theme-rules) of the estate's master guide.
 Follow them, and change them in the master guide, never with a copy here.
-If {{name}} adopts stricter rules of its own, record them in a decision record and list them here.
+If {{display_name}} adopts stricter rules of its own, record them in a decision record and list them here.
 
 ## Do it right the first time
 

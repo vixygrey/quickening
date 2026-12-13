@@ -1,5 +1,5 @@
 name: Grievance (bug report)
-description: Something in quickening behaves wrongly. Security problems go through private vulnerability reporting instead.
+description: Something in Quickening behaves wrongly. Security problems go through private vulnerability reporting instead.
 title: "grievance: "
 labels: ["bug"]
 body:

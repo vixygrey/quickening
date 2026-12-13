@@ -1,6 +1,6 @@
-# {{name}} brand guide
+# {{display_name}} brand guide
 
-{{name}} is a room in **the estate**, the shared visual theme across [{{owner}}](https://github.com/{{owner}})'s repositories.
+{{display_name}} is a room in **the estate**, the shared visual theme across [{{owner}}](https://github.com/{{owner}})'s repositories.
 Each project has its own glyph, room, and motif.
 All of them share one palette, one type system, and one voice, set in the estate's [master guide](https://github.com/{{owner}}/{{owner}}/blob/main/.assets/BRAND.md).
 
@@ -8,14 +8,14 @@ All of them share one palette, one type system, and one voice, set in the estate
 
 | | |
 | --- | --- |
-| **Name** | {{name}} |
+| **Name** | {{display_name}} |
 | **Room** | *{{room}}* |
 | **Glyph** | {{glyph}} |
 | **Hook** | {{hook}} |
 
-**Motif.** _To be decided: one motif of {{name}}'s own, never borrowed from another room._
+**Motif.** _To be decided: one motif of {{display_name}}'s own, never borrowed from another room._
 
-**Why.** _To be decided: why this room and motif fit what {{name}} does._
+**Why.** _To be decided: why this room and motif fit what {{display_name}} does._
 
 ## Assets
 
@@ -32,6 +32,6 @@ Don't copy them here, so they can't drift.
 
 ## Voice
 
-- The GitHub description starts with {{glyph}}, then a short gothic hook, then a plain sentence saying what {{name}} actually is.
+- The GitHub description starts with {{glyph}}, then a short gothic hook, then a plain sentence saying what {{display_name}} actually is.
 - Keep it dry and witty rather than edgy.
 - Never let the theme hide technical facts, and follow the master guide's [Theme rules](https://github.com/{{owner}}/{{owner}}/blob/main/.assets/BRAND.md#theme-rules).

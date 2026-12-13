@@ -1,5 +1,5 @@
 name: Petition (feature request)
-description: Ask for a new capability or a change to how {{name}} works.
+description: Ask for a new capability or a change to how {{display_name}} works.
 title: "petition: "
 labels: ["enhancement"]
 body:

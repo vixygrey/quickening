@@ -45,6 +45,7 @@ quickening new hedgewitch --kind rust \
 | Option | Meaning |
 | --- | --- |
 | `--kind` | `base` (default), `rust`, or `typescript` |
+| `--display-name` | The name as written in prose (default: the project name with its first letter capitalized). Package names, file names, and links keep the project name |
 | `--glyph`, `--room`, `--hook` | The project's place on the estate. Anything left out is marked "to be decided" in the brand guide |
 | `--description` | One or two sentences for `AGENTS.md` |
 | `--owner` | GitHub owner for links (default `vixygrey`) |
