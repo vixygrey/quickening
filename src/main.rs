@@ -459,7 +459,14 @@ fn variables(options: &Options, date: &str) -> BTreeMap<&'static str, String> {
         options.repo.clone().unwrap_or_else(|| options.name.clone()),
     );
     vars.insert("glyph", undecided(&options.glyph));
-    vars.insert("room", undecided(&options.room));
+    // A room is written in italics, but the placeholder already is, so it isn't wrapped again.
+    vars.insert(
+        "room",
+        options
+            .room
+            .as_ref()
+            .map_or_else(|| UNDECIDED.to_string(), |room| format!("*{room}*")),
+    );
     vars.insert("hook", undecided(&options.hook));
     vars.insert(
         "description",
@@ -827,6 +834,24 @@ mod tests {
         let files = render("base", &vars).unwrap();
         assert!(files[".assets/BRAND.md"].contains("| **Room** | *the nursery* |"));
         assert!(files[".assets/BRAND.md"].contains("| **Hook** | _to be decided_ |"));
+    }
+
+    #[test]
+    fn left_out_values_read_cleanly() {
+        let Ok(Cli::New(options)) = parse(&args(&["new", "sample"])) else {
+            panic!("`new sample` should parse");
+        };
+        let brand = &render("base", &test_vars(&options)).unwrap()[".assets/BRAND.md"];
+        assert!(brand.contains("| **Room** | _to be decided_ |"), "{brand}");
+        assert!(
+            !brand.contains("*_") && !brand.contains("_*"),
+            "no nested emphasis: {brand}"
+        );
+        let voice = brand
+            .lines()
+            .find(|line| line.starts_with("- The GitHub description"))
+            .unwrap();
+        assert!(!voice.contains("to be decided"), "{voice}");
     }
 
     #[test]
