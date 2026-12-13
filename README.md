@@ -72,4 +72,4 @@ Elsewhere on the estate: [Hedgewitch](https://github.com/vixygrey/hedgewitch) ðŸ
 
 ## Licence
 
-TBD.
+[MIT](LICENSE).
