@@ -7,4 +7,4 @@ To add one, copy [0000-template.md](0000-template.md) to the next number and add
 
 | ADR | Decision | Status |
 | :--- | :--- | :--- |
-| [0001](0001-record-decisions.md) | {{name}} records its design decisions as numbered ADRs | Accepted |
+| [0001](0001-record-decisions.md) | {{display_name}} records its design decisions as numbered ADRs | Accepted |

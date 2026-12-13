@@ -1,4 +1,4 @@
-# ADR-0001: {{name}} records its design decisions as numbered ADRs
+# ADR-0001: {{display_name}} records its design decisions as numbered ADRs
 
 **Status:** Accepted
 **Date:** {{date}}
