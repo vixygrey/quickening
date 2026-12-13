@@ -23,7 +23,7 @@ Quickening the tool scaffolds a new project with the conventions every room on t
 | `.assets/BRAND.md` | A starter brand guide: name, room, glyph, hook, motif, and asset slots, pointing to the estate's master guide for palette and type |
 | `docs/decisions/` | A decision record index, a template, and ADR-0001 |
 | `.github/` | Issue forms (Grievance for bug reports, Petition for feature requests, Writ for planned work), a private security-report link, and a pull request template |
-| `.gitattributes` | Stores every text file with LF line endings, whatever each person's git settings are |
+| `.gitattributes` | Stores every text file with LF line endings, whatever each person's git settings are; labels `git diff` changes by Markdown heading (and, for Rust, by function); marks images, fonts, and PDFs as binary; and has GitHub collapse lockfiles in pull request diffs |
 | `.gitignore`, `.editorconfig` | Shared defaults, plus additions for the project's language |
 
 Each kind adds its own files:

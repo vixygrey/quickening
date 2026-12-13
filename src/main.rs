@@ -1269,6 +1269,51 @@ mod tests {
     }
 
     #[test]
+    fn gitattributes_suit_each_kind() {
+        for (kind, present, absent) in [
+            (
+                "base",
+                &[
+                    "* text=auto eol=lf",
+                    "*.md diff=markdown",
+                    "*.png binary",
+                    "*.woff2 binary",
+                ][..],
+                &["*.rs diff=rust", "Cargo.lock", "package-lock.json"][..],
+            ),
+            (
+                "rust",
+                &[
+                    "* text=auto eol=lf",
+                    "*.rs diff=rust",
+                    "Cargo.lock linguist-generated=true",
+                ][..],
+                &["package-lock.json"][..],
+            ),
+            (
+                "typescript",
+                &[
+                    "* text=auto eol=lf",
+                    "package-lock.json linguist-generated=true",
+                ][..],
+                &["*.rs diff=rust", "Cargo.lock"][..],
+            ),
+        ] {
+            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let lines: Vec<&str> = files[".gitattributes"].lines().collect();
+            for line in present {
+                assert!(lines.contains(line), "{kind}: missing {line}");
+            }
+            for text in absent {
+                assert!(
+                    !lines.iter().any(|l| l.contains(text)),
+                    "{kind}: has {text}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn civil_dates_are_right() {
         assert_eq!(civil_date(0), "1970-01-01");
         assert_eq!(civil_date(11_016), "2000-02-29");
