@@ -926,6 +926,7 @@ mod tests {
             ".gitignore",
             ".editorconfig",
             ".gitattributes",
+            ".markdownlint.jsonc",
             ".pre-commit-config.yaml",
             ".github/dependabot.yml",
             "README.md",
@@ -1314,8 +1315,10 @@ mod tests {
                 ".github/pull_request_template.md",
                 ".github/workflows/ci.yml",
                 ".gitignore",
+                ".markdownlint.jsonc",
                 ".pre-commit-config.yaml",
                 ".prettierignore",
+                ".prettierrc.json",
                 "AGENTS.md",
                 "README.md",
                 "docs/decisions/0000-template.md",
@@ -2093,6 +2096,55 @@ mod tests {
         let mut expected = with_ci.clone();
         expected.sort_unstable();
         assert_eq!(tested, expected, "every kind with a CI workflow is tested");
+    }
+
+    #[test]
+    fn prettier_leaves_the_markdown_lint_configuration_parseable_by_rumdl() {
+        // Prettier writes a trailing comma in a .jsonc file, which rumdl can't parse:
+        // it then ignores the file without saying so (ADR-0015). Every kind that runs
+        // Prettier on the whole project turns trailing commas off for that file.
+        for (kind, _) in KINDS {
+            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            if !files.contains_key("package.json") {
+                continue;
+            }
+            let prettier = files
+                .get(".prettierrc.json")
+                .unwrap_or_else(|| panic!("{kind}: no .prettierrc.json"));
+            assert!(
+                prettier.contains(r#""files": ".markdownlint.jsonc""#)
+                    && prettier.contains(r#""trailingComma": "none""#),
+                "{kind}: .prettierrc.json doesn't keep .markdownlint.jsonc free of trailing commas"
+            );
+            assert!(!files[".markdownlint.jsonc"].contains(",\n}"), "{kind}");
+        }
+    }
+
+    #[test]
+    fn quickenings_markdown_job_installs_the_rumdl_release_its_action_names() {
+        // Dependabot moves the action's SHA and version comment, never the `version`
+        // input, so the two must match or the job lints with an older rumdl (ADR-0015).
+        let workflow = include_str!("../.github/workflows/templates.yml");
+        let action = workflow
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("uses: rvben/rumdl@"))
+            .expect("templates.yml installs rumdl with its action");
+        let (sha, tag) = action
+            .split_once(" # v")
+            .expect("the action names its version");
+        assert!(
+            sha.len() == 40 && sha.chars().all(|c| c.is_ascii_hexdigit()),
+            "{sha}"
+        );
+        let version = workflow
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("version: "))
+            .expect("the rumdl action is given a version");
+        assert_eq!(
+            version,
+            format!("\"{tag}\""),
+            "rumdl's version and its action's tag"
+        );
     }
 
     #[test]

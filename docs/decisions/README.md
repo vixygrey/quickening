@@ -21,3 +21,4 @@ To add one, copy [0000-template.md](0000-template.md) to the next number and add
 | [0012](0012-ci-workflows.md) | Every kind with checks gets a CI workflow, and Quickening's own CI proves each kind's template | Accepted |
 | [0013](0013-secret-scanning.md) | Every project scans for secrets with gitleaks through pre-commit, at commit time with git and at push time with jj | Accepted |
 | [0014](0014-linting-and-formatting.md) | Node kinds lint with ESLint and format with Prettier, so the TypeScript kinds stay on TypeScript 6 | Accepted |
+| [0015](0015-markdown-lint.md) | Every room shares one Markdown lint configuration with line length off, and Quickening's CI lints what each kind generates | Accepted |

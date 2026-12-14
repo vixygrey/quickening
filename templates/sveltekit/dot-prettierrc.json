@@ -1,3 +1,9 @@
 {
-  "plugins": ["prettier-plugin-svelte"]
+  "plugins": ["prettier-plugin-svelte"],
+  "overrides": [
+    {
+      "files": ".markdownlint.jsonc",
+      "options": { "trailingComma": "none" }
+    }
+  ]
 }

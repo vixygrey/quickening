@@ -27,6 +27,7 @@ Quickening the tool scaffolds a new project with the conventions every room on t
 | `.pre-commit-config.yaml` | A gitleaks secret scan, of staged changes before a git commit and of the commits being pushed before a push, which jj users run through the estate's `jj push` alias |
 | `.gitattributes` | Stores every text file with LF line endings, whatever each person's git settings are; labels `git diff` changes by Markdown heading (and, for Rust, by function); marks images, fonts, and PDFs as binary; and has GitHub collapse lockfiles in pull request diffs |
 | `.gitignore`, `.editorconfig` | Shared defaults, plus additions for the project's language |
+| `.markdownlint.jsonc` | Markdown lint rules for markdownlint and rumdl: every rule on except line length, since prose is written one sentence per line. Node kinds' `.prettierrc.json` keeps Prettier from adding a trailing comma rumdl can't parse |
 
 Each kind adds its own files:
 

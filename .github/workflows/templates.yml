@@ -55,3 +55,32 @@ jobs:
       - name: Run the checks the kind's CI workflow runs
         working-directory: generated/${{ matrix.kind }}
         run: ${{ matrix.checks }}
+
+  markdown:
+    name: Markdown
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust release rust-toolchain.toml pins
+        run: rustup toolchain install
+      - name: Build Quickening
+        run: cargo build --locked
+      - name: Install rumdl
+        uses: rvben/rumdl@237760b9734bb27a55594226f9a5aa91eeb33d90 # v0.4.2
+        with:
+          # The release the action's tag names. Dependabot moves only the SHA, so a
+          # test fails its update until this matches the new tag.
+          version: "0.4.2"
+          install-only: "true"
+      - name: Lint the Markdown of every kind with the project's own rules
+        run: |
+          # An assignment, so the shell's -e and pipefail stop the job if listing fails.
+          kinds=$(target/debug/quickening kinds | cut -d ' ' -f 1)
+          for kind in $kinds; do
+            echo "::group::${kind}"
+            target/debug/quickening new sample --kind "$kind" --into "generated/$kind" --no-vcs
+            (cd "generated/$kind" && rumdl check --no-cache .)
+            echo "::endgroup::"
+          done
