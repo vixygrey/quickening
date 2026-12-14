@@ -1,3 +1,5 @@
+<!-- markdownlint-disable MD033 MD041 -->
+<!-- MD033 and MD041 are off: the masthead and title are centered with HTML, which Markdown can't do, so the file starts with a <div>, not a heading. -->
 <div align="center">
 
 <!-- masthead: painted by Gildframe once it can hold a brush -->

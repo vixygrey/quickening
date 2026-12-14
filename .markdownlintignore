@@ -1,0 +1,8 @@
+# Files markdownlint and rumdl leave alone in Quickening's own repository
+# (ADR-0016). The templates aren't documents until they are rendered: they hold
+# {{markers}}, one-line metadata, and fragments, and link to files only a
+# generated project has. The Markdown job in templates.yml lints them rendered,
+# in a project of every kind.
+templates/
+# Projects the Markdown job generates inside the checkout, linted with their own rules.
+generated/

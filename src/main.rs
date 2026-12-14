@@ -995,6 +995,7 @@ mod tests {
             .filter(|p| {
                 p.starts_with(".github/")
                     || *p == ".gitattributes"
+                    || *p == ".markdownlint.jsonc"
                     || *p == ".pre-commit-config.yaml"
             })
             .collect();
