@@ -10,7 +10,8 @@ It writes a general AGENTS.md, a starter brand guide, decision records, issue an
 
 **Current status: working, unreleased.**
 `quickening new` scaffolds every kind in `templates/`, and the tests cover every kind.
-Nothing is published to crates.io or Homebrew yet, and there is no CI.
+Nothing is published to crates.io or Homebrew yet.
+CI runs the Rust checks below, and generates a project of every kind and runs that kind's checks ([ADR-0012](docs/decisions/0012-ci-workflows.md)).
 
 ## Read before you change anything
 
@@ -171,7 +172,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
-Run all three before every pull request; CI, once it exists, runs the same commands.
+Run all three before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.
 
 - Rust 2024 edition. `rust-toolchain.toml` pins the Rust release the project builds with, and Dependabot moves it to each new stable release. `Cargo.toml`'s `rust-version` is the oldest Rust the project supports; raise it only when the code needs a newer release. New Rust projects start on the release pinned here ([ADR-0006](docs/decisions/0006-rust-toolchain-pin.md)).
 - Every error is typed and carries what happened, why, and what to do next.
@@ -185,6 +186,7 @@ Run all three before every pull request; CI, once it exists, runs the same comma
 - Templates stay general. Nothing project-specific, such as one repository's product rules or workflows, goes into a template.
 - Every template renders with no `{{...}}` marker left over; the tests check every kind. Write `{{{{` for a literal `{{`.
 - A new kind is a folder under `templates/` with a one-line `_kind.md`; no list in the code needs changing.
+- Every kind with checks has a CI workflow that runs exactly the commands its AGENTS.md lists, and `.github/workflows/templates.yml` runs them on a generated project of that kind; a test keeps all three in step. Actions are pinned to full commit SHAs, with the version in a comment, and Dependabot updates them.
 - Files several kinds share go in a shared layer under `templates/_layers/`, which each kind names in its one-line `_layers.md`. The `node` layer holds the pnpm and mise setup every Node kind shares.
 - Quickening has no dependencies, so it builds from a fresh checkout with no network. Adding one needs a decision record.
 

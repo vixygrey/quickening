@@ -5,7 +5,7 @@ pnpm typecheck
 pnpm test
 ```
 
-Run both before every pull request; CI, once it exists, runs the same commands.
+Run both before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.
 
 - mise installs Node and pnpm at the major versions in `mise.toml`: run `mise trust && mise install` once after cloning.
 - `strict` stays on in `tsconfig.json`. Never loosen a compiler option to get a change through.

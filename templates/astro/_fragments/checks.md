@@ -6,7 +6,7 @@ pnpm test
 pnpm build
 ```
 
-Run all three before every pull request; CI, once it exists, runs the same commands.
+Run all three before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.
 `pnpm check` runs `astro check` on the Astro and TypeScript, `pnpm test` runs Vitest, and `pnpm build` writes the static site to `dist/`.
 
 - The site builds to static files, Astro's default: every page is rendered at build time, so it needs no server. Server rendering is a per-project decision, with its own decision record.

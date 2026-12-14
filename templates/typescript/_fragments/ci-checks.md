@@ -1,0 +1,2 @@
+      - run: pnpm typecheck
+      - run: pnpm test
