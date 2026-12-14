@@ -1452,6 +1452,18 @@ mod tests {
     }
 
     #[test]
+    fn env_example_is_not_ignored() {
+        let files = render("base", &test_vars(&options("base"))).unwrap();
+        let lines: Vec<&str> = files[".gitignore"].lines().collect();
+        let ignore = lines.iter().position(|l| *l == ".env.*").unwrap();
+        let keep = lines.iter().position(|l| *l == "!.env.example").unwrap();
+        assert!(
+            keep > ignore,
+            "the exception must come after the pattern it overrides"
+        );
+    }
+
+    #[test]
     fn civil_dates_are_right() {
         assert_eq!(civil_date(0), "1970-01-01");
         assert_eq!(civil_date(11_016), "2000-02-29");
