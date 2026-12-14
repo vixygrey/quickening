@@ -26,3 +26,4 @@ To add one, copy [0000-template.md](0000-template.md) to the next number and add
 | [0017](0017-gh-commands-without-asking.md) | A short, named list of gh commands runs without asking; every other gh command still needs approval | Accepted |
 | [0018](0018-push-scan-always-runs.md) | The push-time gitleaks scan always runs, because a secret added and removed within one push changes no file | Accepted |
 | [0019](0019-minimum-release-age.md) | Node projects refuse package versions younger than Dependabot's 7-day cooldown | Accepted |
+| [0020](0020-land-workflow.md) | Every room lands pull requests with Quickening's Land workflow, so commits reach main with their authors' signatures | Accepted |
