@@ -79,7 +79,7 @@ The rules below hold whichever tool makes the commit.
 | Name the branch | `jj bookmark create <branch> -r <commit>` | Named when created, above |
 | Stay current with `main` | `jj git fetch`, then `jj rebase -o main@origin` | `git fetch`, then `git rebase origin/main` |
 | Fold a fix into an earlier commit | `jj absorb`, or `jj squash --into <commit>` | `git commit --fixup <commit>`, then `git rebase --autosquash origin/main` |
-| Push the branch | `jj git push --bookmark <branch>` | `git push -u origin <branch>` |
+| Push the branch | `jj push --bookmark <branch>` | `git push -u origin <branch>` |
 | Find the commit that broke something | `jj bisect run --range <good>..<bad> -- <test command>` | `git bisect run <test command>` |
 
 jj doesn't read git's configuration, so it needs your identity and signing key in its own (`jj config edit --user`):
@@ -104,6 +104,10 @@ eol-conversion = "input"  # store text with LF line endings, as .gitattributes a
 With this, `jj git push` signs every unsigned commit of yours before it leaves the machine, so every commit that reaches GitHub is signed.
 Commits made with git are signed by git's own settings, as before.
 To check signatures locally, set `signing.backends.ssh.allowed-signers` to the same allowed-signers file as git's `gpg.ssh.allowedSignersFile`.
+Push with `jj push`, never plain `jj git push`.
+`jj push` is the estate's alias: it runs this repository's pre-push hooks from `.pre-commit-config.yaml`, which scan the commits being pushed for secrets with gitleaks, and then runs `jj git push` with the same arguments.
+Hallow's jj configuration provides it; on a machine Hallow doesn't manage, copy it from Hallow's `dotfiles/.config/jj/conf.d/estate.toml`.
+With git, install the hooks once, so they scan staged changes before each commit and the commits being pushed before each push: `pre-commit install --hook-type pre-commit --hook-type pre-push`.
 `eol-conversion` applies only to files jj reads after it is set, so set it before creating or cloning a repository ([ADR-0009](docs/decisions/0009-lf-line-endings.md)).
 
 ### Trunk-based development

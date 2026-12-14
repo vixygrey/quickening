@@ -1,0 +1,14 @@
+# Dependabot keeps the gitleaks revision in .pre-commit-config.yaml current.
+#
+# The cooldown means a version is not adopted the day it is published.
+# Security updates ignore the cooldown.
+version: 2
+updates:
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "build(deps)"
