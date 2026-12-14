@@ -13,6 +13,7 @@
 ## Documents
 
 - [AGENTS.md](AGENTS.md): how work is done in this repository, for agents and people.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to contribute, in short.
 - [docs/decisions/](docs/decisions/): the design decisions, each with its context and costs.
 - [.assets/BRAND.md](.assets/BRAND.md): {{display_name}}'s room, glyph, and voice on the estate, the shared theme across [{{owner}}](https://github.com/{{owner}})'s repositories.
 

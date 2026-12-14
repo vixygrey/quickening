@@ -919,6 +919,7 @@ mod tests {
         let files = render("base", &vars).unwrap();
         for path in [
             "AGENTS.md",
+            "CONTRIBUTING.md",
             ".assets/BRAND.md",
             "docs/decisions/README.md",
             "docs/decisions/0000-template.md",
@@ -1321,6 +1322,7 @@ mod tests {
                 ".prettierignore",
                 ".prettierrc.json",
                 "AGENTS.md",
+                "CONTRIBUTING.md",
                 "README.md",
                 "docs/decisions/0000-template.md",
                 "docs/decisions/0001-record-decisions.md",
