@@ -7,6 +7,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+mod land;
 #[cfg(test)]
 mod layout;
 
@@ -28,6 +29,7 @@ issue and pull request templates, and editor and git configuration.
 Usage:
   quickening new <name> [options]
   quickening kinds
+  quickening land-check <pull request>
   quickening --help | --version
 
 Options for `new`:
@@ -48,6 +50,10 @@ Options for `new`:
   --no-vcs               Don't create a repository (alias: --no-git). Otherwise
                          the project is a colocated jj and git repository, or a
                          git repository when jj isn't installed
+
+`land-check` decides whether a pull request may land on the repository's default
+branch, for the Land workflow, and prints the commit to push (ADR-0020). It reads
+GitHub through `gh`, for the repository in GH_REPO or the current directory.
 ";
 
 #[derive(Debug)]
@@ -78,6 +84,7 @@ enum Error {
     ClockBeforeEpoch {
         seconds: u64,
     },
+    Land(land::Error),
 }
 
 impl fmt::Display for Error {
@@ -92,6 +99,7 @@ impl fmt::Display for Error {
                 "Could not print to standard output: {source}.\n\
                  Check where the output is going, then run the command again."
             ),
+            Error::Land(error) => write!(f, "{error}"),
             Error::Usage(message) => {
                 write!(f, "{message}\nRun `quickening --help` to see the usage.")
             }
@@ -156,6 +164,7 @@ enum Cli {
     Help,
     Version,
     Kinds,
+    LandCheck(u64),
     New(Box<Options>),
 }
 
@@ -190,6 +199,7 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
                 ))),
             };
         }
+        "land-check" => return parse_land_check(&args[1..]),
         "new" => {}
         other => return Err(Error::Usage(format!("Unknown command `{other}`."))),
     }
@@ -244,6 +254,29 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
     options.name = name.ok_or_else(|| Error::Usage("`new` needs a project name.".into()))?;
     validate(&options)?;
     Ok(Cli::New(Box::new(options)))
+}
+
+/// The arguments after `land-check`: one pull request number.
+fn parse_land_check(args: &[String]) -> Result<Cli, Error> {
+    match args {
+        [flag] if flag == "-h" || flag == "--help" => Ok(Cli::Help),
+        [number] => number
+            .parse::<u64>()
+            .ok()
+            .filter(|number| *number > 0)
+            .map(Cli::LandCheck)
+            .ok_or_else(|| {
+                Error::Usage(format!(
+                    "`land-check` needs a pull request number, but got `{number}`."
+                ))
+            }),
+        [] => Err(Error::Usage(
+            "`land-check` needs a pull request number.".into(),
+        )),
+        [_, extra, ..] => Err(Error::Usage(format!(
+            "Unexpected extra argument `{extra}`; `land-check` takes one pull request number."
+        ))),
+    }
 }
 
 fn validate(options: &Options) -> Result<(), Error> {
@@ -820,6 +853,7 @@ fn run(args: &[String]) -> Result<(), Error> {
         Cli::Help => usage(),
         Cli::Version => format!("{}\n", version_line()),
         Cli::Kinds => kinds_listing(),
+        Cli::LandCheck(number) => format!("{}\n", land::check(number).map_err(Error::Land)?),
         Cli::New(options) => create(&options)?,
     };
     write_output(&mut io::stdout().lock(), &text)
@@ -1550,6 +1584,31 @@ mod tests {
         assert_eq!(options.hook.as_deref(), Some("--help"));
         assert!(parse(&args(&["kinds", "extra"])).is_err());
         assert_eq!(parse(&args(&["kinds"])).ok(), Some(Cli::Kinds));
+    }
+
+    #[test]
+    fn land_check_takes_one_positive_pull_request_number() {
+        assert_eq!(
+            parse(&args(&["land-check", "108"])).ok(),
+            Some(Cli::LandCheck(108))
+        );
+        for list in [&["land-check", "-h"][..], &["land-check", "--help"]] {
+            assert_eq!(parse(&args(list)).ok(), Some(Cli::Help), "{list:?}");
+        }
+        for list in [
+            &["land-check"][..],
+            &["land-check", "0"],
+            &["land-check", "-1"],
+            &["land-check", "1.5"],
+            &["land-check", "#108"],
+            &["land-check", ""],
+            &["land-check", "108", "109"],
+        ] {
+            assert!(
+                matches!(parse(&args(list)), Err(Error::Usage(_))),
+                "{list:?}"
+            );
+        }
     }
 
     #[test]

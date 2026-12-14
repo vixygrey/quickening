@@ -7,6 +7,7 @@ People should start with the [README](README.md), [CONTRIBUTING.md](CONTRIBUTING
 
 Quickening is a Rust command-line tool that scaffolds new projects for the estate.
 It writes a general AGENTS.md, a starter brand guide, decision records, issue and pull request templates, and editor and git configuration, for every kind in `templates/`: language-agnostic, Rust, and Node projects, including static sites. `quickening kinds` lists them.
+`quickening land-check` decides whether a pull request may land, for the Land workflow every room uses to keep its commits signed ([ADR-0020](docs/decisions/0020-land-workflow.md)).
 
 **Current status: working, unreleased.**
 `quickening new` scaffolds every kind in `templates/`, and the tests cover every kind.
@@ -22,6 +23,7 @@ CI runs the Rust checks below, and generates a project of every kind and runs th
 | Anything under `templates/`, or how files are rendered | [ADR-0005](docs/decisions/0005-template-layout.md), [ADR-0011](docs/decisions/0011-shared-layers.md), and [Template rules](#template-rules) below |
 | Markdown in any template, or `.markdownlint.jsonc` | [ADR-0015](docs/decisions/0015-markdown-lint.md) |
 | Quickening's own Markdown, or `.markdownlintignore` | [ADR-0016](docs/decisions/0016-lint-own-markdown.md) |
+| `src/land.rs`, `.github/workflows/landing.yml`, or how pull requests land | [ADR-0020](docs/decisions/0020-land-workflow.md) |
 | Any user-facing text, command output, or wording a model reads | The [Theme rules](#theme-rules) below and [.assets/BRAND.md](.assets/BRAND.md) |
 
 Add a row whenever a decision record governs a specific area of the code.
@@ -183,6 +185,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
+The tests run `land-check`'s jq filters with `jq`, so install it to run them.
 Run all three before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.
 The `Markdown` job in `.github/workflows/templates.yml` also lints Quickening's own Markdown with `rumdl check .` ([ADR-0016](docs/decisions/0016-lint-own-markdown.md)); run it too if you change any, with the rumdl release that job names.
 

@@ -66,6 +66,10 @@ quickening new hedgewitch --kind rust \
 | `--no-vcs` | Don't create a repository (`--no-git` also works). Otherwise the project is a colocated jj and git repository, or a git repository when jj isn't installed |
 
 `quickening kinds` lists the kinds.
+
+`quickening land-check <pull request>` decides whether a pull request may land on the repository's default branch, and prints the commit to push.
+It checks every rule on the branch through the GitHub CLI, refuses any rule it can't verify, and says what to do next for each refusal.
+The Land workflow runs it before pushing the commit with a deploy key ([ADR-0020](docs/decisions/0020-land-workflow.md)).
 Quickening refuses to write into a directory that isn't empty, and writes nothing if any template fails to render.
 
 ## Building
