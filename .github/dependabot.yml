@@ -49,3 +49,12 @@ updates:
       default-days: 7
     commit-message:
       prefix: "build(deps)"
+  # Quickening only: the versions the Astro template starts new projects on.
+  - package-ecosystem: npm
+    directory: /templates/astro
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "build(deps)"

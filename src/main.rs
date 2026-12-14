@@ -1779,6 +1779,58 @@ mod tests {
     }
 
     #[test]
+    fn astro_projects_build_a_static_site() {
+        let Ok(Cli::New(options)) = parse(&args(&[
+            "new",
+            "sample",
+            "--kind",
+            "astro",
+            "--display-name",
+            "R&D {Lab}",
+        ])) else {
+            panic!("--kind astro should parse");
+        };
+        let files = render("astro", &test_vars(&options)).unwrap();
+        for path in [
+            "package.json",
+            "astro.config.mjs",
+            "vitest.config.ts",
+            "tsconfig.json",
+            "src/pages/index.astro",
+            "src/lib/greeting.ts",
+            "src/lib/greeting.test.ts",
+            "mise.toml",
+            ".github/dependabot.yml",
+        ] {
+            assert!(files.contains_key(path), "missing {path}");
+        }
+        assert!(
+            !files.contains_key("src/index.ts"),
+            "nothing from the typescript kind"
+        );
+        assert!(files["tsconfig.json"].contains("\"extends\": \"astro/tsconfigs/strict\""));
+        assert!(
+            files["vitest.config.ts"].starts_with("/// <reference types=\"vitest/config\" />\n")
+        );
+        let page = &files["src/pages/index.astro"];
+        assert!(page.contains("<h1>R&amp;D &#123;Lab&#125;</h1>"), "{page}");
+        let package = &files["package.json"];
+        for pin in [
+            "\"astro\": \"7.5.1\"",
+            "\"@astrojs/check\": \"0.9.12\"",
+            "\"typescript\": \"6.0.3\"",
+            "\"vitest\": \"5.1.2\"",
+        ] {
+            assert!(package.contains(pin), "{package}");
+        }
+        assert!(
+            files[".gitignore"].contains(".astro/\n") && files[".gitignore"].contains("dist/\n")
+        );
+        assert!(files[".editorconfig"].contains("[*.{astro,html,css}]"));
+        assert!(files["AGENTS.md"].contains("## Astro checks"));
+    }
+
+    #[test]
     fn civil_dates_are_right() {
         assert_eq!(civil_date(0), "1970-01-01");
         assert_eq!(civil_date(11_016), "2000-02-29");

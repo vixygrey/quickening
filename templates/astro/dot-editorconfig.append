@@ -1,0 +1,3 @@
+# Astro and HTML
+[*.{astro,html,css}]
+indent_size = 2
