@@ -6,7 +6,7 @@ pnpm test
 pnpm build
 ```
 
-Run all three before every pull request; CI, once it exists, runs the same commands.
+Run all three before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.
 `pnpm check` runs `svelte-check` on the Svelte and TypeScript, `pnpm test` runs Vitest, and `pnpm build` writes the static site to `build/`.
 
 - The site builds to static files with `adapter-static`: every page is prerendered, so it needs no server. Server rendering is a per-project decision, with its own decision record.

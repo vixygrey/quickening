@@ -1,0 +1,57 @@
+# Quickening only: proves every kind's template works by generating a project of
+# each kind and running the checks its own CI workflow runs (ADR-0012). A fresh
+# project has no lockfile yet, so packages are installed without --frozen-lockfile.
+name: Templates
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: templates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kind:
+    name: ${{ matrix.kind }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: rust
+            checks: cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked
+          - kind: typescript
+            checks: pnpm typecheck && pnpm test
+          - kind: web
+            checks: pnpm check
+          - kind: sveltekit
+            checks: pnpm check && pnpm test && pnpm build
+          - kind: astro
+            checks: pnpm check && pnpm test && pnpm build
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust release rust-toolchain.toml pins
+        run: rustup toolchain install
+      - name: Build Quickening
+        run: cargo build --locked
+      - name: Generate a project of this kind
+        run: target/debug/quickening new sample --kind "${{ matrix.kind }}" --into "generated/${{ matrix.kind }}" --no-vcs
+      - name: Install Node and pnpm at the versions the project's mise.toml names
+        if: matrix.kind != 'rust'
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          working_directory: generated/${{ matrix.kind }}
+      - name: Install the project's packages
+        if: matrix.kind != 'rust'
+        working-directory: generated/${{ matrix.kind }}
+        run: pnpm install
+      - name: Run the checks the kind's CI workflow runs
+        working-directory: generated/${{ matrix.kind }}
+        run: ${{ matrix.checks }}

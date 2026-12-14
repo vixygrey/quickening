@@ -18,3 +18,4 @@ To add one, copy [0000-template.md](0000-template.md) to the next number and add
 | [0009](0009-lf-line-endings.md) | Every room stores text with LF line endings, through .gitattributes and jj's EOL setting | Accepted |
 | [0010](0010-typescript-toolchain.md) | TypeScript projects use pnpm, take Node and pnpm from mise, and pin their compiler exactly | Accepted |
 | [0011](0011-shared-layers.md) | Kinds build on shared layers that live in templates/_layers/ | Accepted |
+| [0012](0012-ci-workflows.md) | Every kind with checks gets a CI workflow, and Quickening's own CI proves each kind's template | Accepted |

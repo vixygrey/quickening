@@ -4,7 +4,7 @@
 pnpm check
 ```
 
-Run it before every pull request; CI, once it exists, runs the same command.
+Run it before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same command on every pull request and every push to `main`.
 It checks formatting with Prettier, the HTML with html-validate, and the JavaScript with TypeScript, through its JSDoc comments.
 `pnpm format` fixes formatting.
 

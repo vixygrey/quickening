@@ -1,0 +1,3 @@
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm build

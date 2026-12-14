@@ -692,8 +692,9 @@ fn next_steps(options: &Options, repository: Option<&Repository>) -> Vec<String>
          needs: `gh api -X PUT repos/{owner}/{repo}/private-vulnerability-reporting`."
     ));
     notes.push(
-        "Protect `main` on GitHub (Settings, then Rules): require pull requests and \
-         signed commits."
+        "Protect `main` on GitHub (Settings, then Rules): require pull requests, signed \
+         commits, and the CI workflow's `Checks` job (GitHub offers a check only after \
+         it has run once)."
             .into(),
     );
     notes
@@ -822,15 +823,12 @@ mod tests {
 
     #[test]
     fn every_kind_renders_with_no_unfilled_markers() {
+        // render refuses any marker it can't fill, so rendering every kind is the check.
+        // A `{{` can still appear in the output where a template wrote `{{{{`, such as a
+        // workflow's `${{ github.ref }}`.
         for (kind, _) in KINDS {
             let vars = test_vars(&options(kind));
-            let files = render(kind, &vars).unwrap_or_else(|e| panic!("{kind}: {e}"));
-            for (path, content) in &files {
-                assert!(
-                    !content.contains("{{"),
-                    "{kind}/{path} has an unfilled marker"
-                );
-            }
+            render(kind, &vars).unwrap_or_else(|e| panic!("{kind}: {e}"));
         }
     }
 
@@ -1227,6 +1225,7 @@ mod tests {
                 ".github/ISSUE_TEMPLATE/writ.yml",
                 ".github/dependabot.yml",
                 ".github/pull_request_template.md",
+                ".github/workflows/ci.yml",
                 ".gitignore",
                 "AGENTS.md",
                 "README.md",
@@ -1362,8 +1361,8 @@ mod tests {
         assert!(files["Cargo.toml"].contains(&format!("rust-version = \"{RUST_VERSION}\"\n")));
         for (kind, ecosystems) in [
             ("base", &[][..]),
-            ("rust", &["cargo", "rust-toolchain"][..]),
-            ("typescript", &["npm"][..]),
+            ("rust", &["cargo", "rust-toolchain", "github-actions"][..]),
+            ("typescript", &["npm", "github-actions"][..]),
         ] {
             let files = render(kind, &test_vars(&options(kind))).unwrap();
             let Some(dependabot) = files.get(".github/dependabot.yml") else {
@@ -1907,6 +1906,91 @@ mod tests {
         assert!(!steps.iter().any(|s| s.contains("jj isn't installed")));
         let git_only = next_steps(&options, Some(&Repository::Git));
         assert!(git_only[0].contains("jj isn't installed"));
+    }
+
+    /// The commands a kind's CI workflow runs after setting up its tools, in order.
+    fn ci_checks(files: &BTreeMap<String, String>) -> Vec<String> {
+        files[".github/workflows/ci.yml"]
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("- run: "))
+            .filter(|run| *run != "rustup toolchain install")
+            .filter(|run| *run != "pnpm install --frozen-lockfile")
+            .map(str::to_string)
+            .collect()
+    }
+
+    #[test]
+    fn every_kind_with_checks_has_a_ci_workflow_that_runs_them() {
+        for (kind, _) in KINDS {
+            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let Some(workflow) = files.get(".github/workflows/ci.yml") else {
+                assert_eq!(*kind, "base", "{kind} has no CI workflow");
+                continue;
+            };
+            assert!(workflow.contains("group: ci-${{ github.ref }}\n"), "{kind}");
+            assert!(
+                workflow.contains("permissions:\n  contents: read\n"),
+                "{kind}"
+            );
+            for line in workflow.lines().filter(|l| {
+                l.trim_start().starts_with("uses:") || l.trim_start().starts_with("- uses:")
+            }) {
+                let action = line.split("uses:").nth(1).unwrap().trim();
+                let (_, rest) = action
+                    .split_once('@')
+                    .unwrap_or_else(|| panic!("{kind}: {line}"));
+                let sha = rest.split_whitespace().next().unwrap();
+                assert!(
+                    sha.len() == 40 && sha.chars().all(|c| c.is_ascii_hexdigit()),
+                    "{kind}: {line} isn't pinned to a full commit SHA"
+                );
+                assert!(
+                    rest.contains("# v"),
+                    "{kind}: {line} doesn't name its version"
+                );
+            }
+            // The workflow runs exactly the commands the kind's AGENTS.md lists.
+            let agents = &files["AGENTS.md"];
+            let block = agents
+                .split("```sh\n")
+                .nth(1)
+                .unwrap()
+                .split("```")
+                .next()
+                .unwrap();
+            let listed: Vec<String> = block.lines().map(str::to_string).collect();
+            assert_eq!(ci_checks(&files), listed, "{kind}");
+        }
+    }
+
+    #[test]
+    fn quickenings_templates_workflow_runs_every_kinds_checks() {
+        let workflow = include_str!("../.github/workflows/templates.yml");
+        let mut tested = Vec::new();
+        let mut lines = workflow.lines();
+        while let Some(line) = lines.next() {
+            let Some(kind) = line.trim().strip_prefix("- kind: ") else {
+                continue;
+            };
+            let checks = lines
+                .next()
+                .unwrap()
+                .trim()
+                .strip_prefix("checks: ")
+                .unwrap();
+            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            assert_eq!(checks, ci_checks(&files).join(" && "), "{kind}");
+            tested.push(kind);
+        }
+        let with_ci: Vec<&str> = KINDS
+            .iter()
+            .map(|(kind, _)| *kind)
+            .filter(|kind| *kind != "base")
+            .collect();
+        tested.sort_unstable();
+        let mut expected = with_ci.clone();
+        expected.sort_unstable();
+        assert_eq!(tested, expected, "every kind with a CI workflow is tested");
     }
 
     #[test]
