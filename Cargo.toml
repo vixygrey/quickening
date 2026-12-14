@@ -1,6 +1,6 @@
 [package]
 name = "quickening"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.100"
 description = "Scaffolds new projects for the estate: AGENTS.md, brand guide, decision records, issue and pull request templates, and editor and git config."
