@@ -8,9 +8,10 @@
 #
 # Only the `push` job can reach the deploy key, the one credential that may bypass the
 # room's ruleset. It is the LAND_DEPLOY_KEY secret of the room's `land` environment,
-# which accepts jobs only from main and waits for the maintainer's approval. The `push`
-# job runs only tools that come with the runner, so no dependency's code runs where the
-# key is.
+# which accepts jobs only from main and waits for the maintainer's approval. The room's
+# land.yml passes that one secret in: a reusable workflow sees only the secrets it is
+# given, and the `push` job's environment supplies the value (#75). The `push` job runs
+# only tools that come with the runner, so no dependency's code runs where the key is.
 name: Landing
 
 on:
@@ -20,6 +21,12 @@ on:
         description: Number of the pull request to land
         required: true
         type: number
+    secrets:
+      LAND_DEPLOY_KEY:
+        description: >-
+          The deploy key the push job pushes with. Its value comes from the room's land
+          environment, which only the push job enters.
+        required: false
 
 permissions:
   contents: read

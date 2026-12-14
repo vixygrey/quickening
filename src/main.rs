@@ -2279,7 +2279,20 @@ mod tests {
                 land.contains("pull-request: ${{ fromJSON(inputs.pull-request) }}\n"),
                 "{kind}"
             );
-            assert!(!land.contains("secrets:"), "{kind}: no secrets are passed");
+            // Landing sees only the secrets passed to it, so the deploy key is passed, and
+            // nothing else (#75).
+            assert!(
+                land.contains(
+                    "    secrets:\n      LAND_DEPLOY_KEY: ${{ secrets.LAND_DEPLOY_KEY }}\n"
+                ),
+                "{kind}: {land}"
+            );
+            assert_eq!(
+                land.matches("secrets.").count(),
+                1,
+                "{kind}: only the deploy key"
+            );
+            assert!(!land.contains("secrets: inherit\n"), "{kind}");
             // Dependabot moves the pin, so every kind watches the workflows.
             let dependabot = &files[".github/dependabot.yml"];
             assert!(
