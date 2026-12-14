@@ -2070,6 +2070,23 @@ mod tests {
     }
 
     #[test]
+    fn commit_types_include_sec() {
+        let files = render("base", &test_vars(&options("base"))).unwrap();
+        let types = files["AGENTS.md"]
+            .lines()
+            .find(|line| line.starts_with("- **Types:**"))
+            .unwrap();
+        for kind in ["`feat`", "`fix`", "`perf`", "`revert`", "`sec`"] {
+            assert!(types.contains(kind), "{types}");
+        }
+        let own = include_str!("../AGENTS.md");
+        assert!(
+            own.lines().any(|line| line == types),
+            "Quickening's own AGENTS.md lists the same types"
+        );
+    }
+
+    #[test]
     fn civil_dates_are_right() {
         assert_eq!(civil_date(0), "1970-01-01");
         assert_eq!(civil_date(11_016), "2000-02-29");

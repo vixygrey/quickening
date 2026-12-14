@@ -145,7 +145,7 @@ Follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.
 Refs: #<issue>
 ```
 
-- **Types:** `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `revert`.
+- **Types:** `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `revert`, and `sec` for a change made for security, such as a fix for a vulnerability or a hardening.
 - **Scopes:** a package or component, or a document area such as `adr` or `docs`.
 - **Breaking changes:** add `!` after the type or scope, and a `BREAKING CHANGE:` footer describing the migration.
 
