@@ -24,6 +24,7 @@ Quickening the tool scaffolds a new project with the conventions every room on t
 | `README.md` | A starter README: the masthead slot, the glyph and name, the hook, the description, and links to AGENTS.md, the decision records, and the brand guide. A glyph or hook left out is left out of the README too |
 | `docs/decisions/` | A decision record index, a template, and ADR-0001 |
 | `.github/` | Issue forms (Grievance for bug reports, Petition for feature requests, Writ for planned work), a private security-report link, a pull request template, and, for every kind but `base`, a CI workflow that runs the kind's checks |
+| `.pre-commit-config.yaml` | A gitleaks secret scan, of staged changes before a git commit and of the commits being pushed before a push, which jj users run through the estate's `jj push` alias |
 | `.gitattributes` | Stores every text file with LF line endings, whatever each person's git settings are; labels `git diff` changes by Markdown heading (and, for Rust, by function); marks images, fonts, and PDFs as binary; and has GitHub collapse lockfiles in pull request diffs |
 | `.gitignore`, `.editorconfig` | Shared defaults, plus additions for the project's language |
 

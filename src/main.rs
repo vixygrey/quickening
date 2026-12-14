@@ -695,8 +695,10 @@ fn next_steps(options: &Options, repository: Option<&Repository>) -> Vec<String>
     ));
     notes.push(
         "Commit the files and push `main`: with jj, `jj commit -m \"<message>\"`, \
-         `jj bookmark create main -r @-`, and `jj git push --bookmark main`; with git, \
-         commit and `git push -u origin main`."
+         `jj bookmark create main -r @-`, and `jj push --bookmark main`, the estate's \
+         alias that scans for secrets first; with git, install the hooks once with \
+         `pre-commit install --hook-type pre-commit --hook-type pre-push`, then commit and \
+         `git push -u origin main`."
             .into(),
     );
     notes.push(format!(
@@ -893,6 +895,8 @@ mod tests {
             ".gitignore",
             ".editorconfig",
             ".gitattributes",
+            ".pre-commit-config.yaml",
+            ".github/dependabot.yml",
             "README.md",
             ".github/ISSUE_TEMPLATE/grievance.yml",
             ".github/ISSUE_TEMPLATE/petition.yml",
@@ -956,7 +960,11 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let generated: Vec<_> = files
             .keys()
-            .filter(|p| p.starts_with(".github/") || *p == ".gitattributes")
+            .filter(|p| {
+                p.starts_with(".github/")
+                    || *p == ".gitattributes"
+                    || *p == ".pre-commit-config.yaml"
+            })
             .collect();
         assert!(!generated.is_empty());
         for path in generated {
@@ -1275,6 +1283,7 @@ mod tests {
                 ".github/pull_request_template.md",
                 ".github/workflows/ci.yml",
                 ".gitignore",
+                ".pre-commit-config.yaml",
                 "AGENTS.md",
                 "README.md",
                 "docs/decisions/0000-template.md",
@@ -1408,9 +1417,12 @@ mod tests {
         );
         assert!(files["Cargo.toml"].contains(&format!("rust-version = \"{RUST_VERSION}\"\n")));
         for (kind, ecosystems) in [
-            ("base", &[][..]),
-            ("rust", &["cargo", "rust-toolchain", "github-actions"][..]),
-            ("typescript", &["npm", "github-actions"][..]),
+            ("base", &["pre-commit"][..]),
+            (
+                "rust",
+                &["cargo", "rust-toolchain", "github-actions", "pre-commit"][..],
+            ),
+            ("typescript", &["npm", "github-actions", "pre-commit"][..]),
         ] {
             let files = render(kind, &test_vars(&options(kind))).unwrap();
             let Some(dependabot) = files.get(".github/dependabot.yml") else {
@@ -1949,7 +1961,7 @@ mod tests {
         let github: Vec<&String> = steps.iter().rev().take(4).rev().collect();
         assert!(github[0].contains("gh repo create someone/sample-site --private --source ."));
         assert!(
-            github[1].contains("jj git push --bookmark main")
+            github[1].contains("jj push --bookmark main")
                 && github[1].contains("git push -u origin main")
         );
         assert!(github[2].contains("repos/someone/sample-site/private-vulnerability-reporting"));
@@ -2095,6 +2107,42 @@ mod tests {
             own.lines().any(|line| line == types),
             "Quickening's own AGENTS.md lists the same types"
         );
+    }
+
+    #[test]
+    fn every_kind_scans_for_secrets_at_commit_and_push() {
+        for (kind, _) in KINDS {
+            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let config = &files[".pre-commit-config.yaml"];
+            let rev = config
+                .lines()
+                .find_map(|line| line.trim().strip_prefix("rev: "))
+                .unwrap_or_else(|| panic!("{kind}: no rev"));
+            let (sha, comment) = rev.split_once(' ').unwrap();
+            assert!(
+                sha.len() == 40 && sha.chars().all(|c| c.is_ascii_hexdigit()),
+                "{kind}: {rev}"
+            );
+            assert!(
+                comment.starts_with("# frozen: v"),
+                "{kind}: Dependabot reads `# frozen:`"
+            );
+            assert!(config.contains("stages: [pre-commit]"), "{kind}");
+            assert!(config.contains("stages: [pre-push]"), "{kind}");
+            assert!(
+                config.contains("--log-opts=\"$PRE_COMMIT_FROM_REF..$PRE_COMMIT_TO_REF\""),
+                "{kind}"
+            );
+            let ecosystems = &files[".github/dependabot.yml"];
+            assert!(
+                ecosystems.contains("- package-ecosystem: pre-commit\n"),
+                "{kind}"
+            );
+            assert!(
+                files["AGENTS.md"].contains("Push with `jj push`, never plain `jj git push`."),
+                "{kind}"
+            );
+        }
     }
 
     #[test]
