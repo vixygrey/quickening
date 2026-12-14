@@ -1,5 +1,5 @@
-# Dependabot keeps the packages in package-lock.json current. Add `github-actions` here
-# when the project has a workflow.
+# Dependabot keeps the packages in package.json and pnpm-lock.yaml current.
+# Add `github-actions` here when the project has a workflow.
 #
 # The cooldown means a version is not adopted the day it is published.
 # Security updates ignore the cooldown.

@@ -644,7 +644,11 @@ fn create(options: &Options) -> Result<(), Error> {
         );
     }
     if options.kind == "typescript" {
-        notes.push("Install the compiler: npm install --save-dev typescript @types/node".into());
+        notes.push(
+            "Run `mise trust && mise install` for Node and pnpm, then `pnpm install`, \
+             which installs the compiler and writes pnpm-lock.yaml; commit that file."
+                .into(),
+        );
     }
     if [&options.glyph, &options.room, &options.hook]
         .iter()
@@ -847,10 +851,23 @@ mod tests {
         for path in generated {
             let own = fs::read_to_string(root.join(path))
                 .unwrap_or_else(|e| panic!("Quickening's own {path}: {e}"));
-            assert_eq!(
-                own, files[path],
-                "Quickening's own {path} differs from the template"
-            );
+            if path == ".github/dependabot.yml" {
+                // Quickening also watches the TypeScript template's starting versions
+                // (ADR-0010): what it writes for a Rust project, then that one entry.
+                let extra = own.strip_prefix(files[path].as_str()).unwrap_or_else(|| {
+                    panic!("Quickening's own {path} doesn't start with the template")
+                });
+                assert!(
+                    extra.contains("directory: /templates/typescript\n"),
+                    "{extra}"
+                );
+                assert_eq!(extra.matches("- package-ecosystem:").count(), 1, "{extra}");
+            } else {
+                assert_eq!(
+                    own, files[path],
+                    "Quickening's own {path} differs from the template"
+                );
+            }
         }
     }
 
@@ -1320,7 +1337,7 @@ mod tests {
                     "*.png binary",
                     "*.woff2 binary",
                 ][..],
-                &["*.rs diff=rust", "Cargo.lock", "package-lock.json"][..],
+                &["*.rs diff=rust", "Cargo.lock", "pnpm-lock.yaml"][..],
             ),
             (
                 "rust",
@@ -1329,13 +1346,13 @@ mod tests {
                     "*.rs diff=rust",
                     "Cargo.lock linguist-generated=true",
                 ][..],
-                &["package-lock.json"][..],
+                &["pnpm-lock.yaml"][..],
             ),
             (
                 "typescript",
                 &[
                     "* text=auto eol=lf",
-                    "package-lock.json linguist-generated=true",
+                    "pnpm-lock.yaml linguist-generated=true",
                 ][..],
                 &["*.rs diff=rust", "Cargo.lock"][..],
             ),
@@ -1449,6 +1466,42 @@ mod tests {
             bare.contains("[AGENTS.md](AGENTS.md)")
                 && bare.contains("[docs/decisions/](docs/decisions/)")
         );
+    }
+
+    #[test]
+    fn typescript_projects_use_pnpm_mise_and_pinned_tools() {
+        let files = render("typescript", &test_vars(&options("typescript"))).unwrap();
+        let package = &files["package.json"];
+        for pin in ["\"@types/node\": \"26.6.12\"", "\"typescript\": \"7.0.2\""] {
+            assert!(package.contains(pin), "{package}");
+        }
+        assert!(
+            !package.contains('^') && !package.contains('~'),
+            "exact versions only"
+        );
+        let mise = &files["mise.toml"];
+        assert!(
+            mise.contains("node = \"26\"\n") && mise.contains("pnpm = \"12\"\n"),
+            "{mise}"
+        );
+        let tsconfig = &files["tsconfig.json"];
+        for option in [
+            "\"types\": [\"node\"]",
+            "\"verbatimModuleSyntax\": true",
+            "\"erasableSyntaxOnly\": true",
+            "\"rewriteRelativeImportExtensions\": true",
+        ] {
+            assert!(tsconfig.contains(option), "missing {option}");
+        }
+        let agents = &files["AGENTS.md"];
+        assert!(
+            agents.contains("pnpm typecheck") && agents.contains("pnpm install --frozen-lockfile")
+        );
+        assert!(!agents.contains("npm ci") && !agents.contains("npm run"));
+        for kind in ["base", "rust"] {
+            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            assert!(!files.contains_key("mise.toml"), "{kind} has no mise.toml");
+        }
     }
 
     #[test]

@@ -16,3 +16,4 @@ To add one, copy [0000-template.md](0000-template.md) to the next number and add
 | [0007](0007-rust-lockfile.md) | A new Rust project gets its Cargo.lock from Cargo, offline and without installing Rust | Accepted |
 | [0008](0008-jj-by-default.md) | Every room uses jj by default, colocated with git, and asks before every gh command | Accepted |
 | [0009](0009-lf-line-endings.md) | Every room stores text with LF line endings, through .gitattributes and jj's EOL setting | Accepted |
+| [0010](0010-typescript-toolchain.md) | TypeScript projects use pnpm, take Node and pnpm from mise, and pin their compiler exactly | Accepted |
