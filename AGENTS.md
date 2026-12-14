@@ -201,6 +201,7 @@ The `Markdown` job in `.github/workflows/templates.yml` also lints Quickening's 
 - A new kind is a folder under `templates/` with a one-line `_kind.md`; no list in the code needs changing.
 - Every kind with checks has a CI workflow that runs exactly the commands its AGENTS.md lists, and `.github/workflows/templates.yml` runs them on a generated project of that kind; a test keeps all three in step. Actions are pinned to full commit SHAs, with the version in a comment, and Dependabot updates them.
 - Files several kinds share go in a shared layer under `templates/_layers/`, which each kind names in its one-line `_layers.md`. The `node` layer holds the pnpm and mise setup every Node kind shares.
+- A version set by hand in a template is at least 7 days old, the same cooldown Dependabot waits. The `node` layer's `pnpm-workspace.yaml` makes pnpm refuse anything younger, so a too-young pin fails `templates.yml` ([ADR-0019](docs/decisions/0019-minimum-release-age.md)).
 - Quickening has no dependencies, so it builds from a fresh checkout with no network. Adding one needs a decision record.
 
 ## When you're unsure

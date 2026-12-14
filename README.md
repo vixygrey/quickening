@@ -43,6 +43,8 @@ Each kind adds its own files:
 | `typescript` | `package.json` with exact versions (TypeScript 6, `@types/node`, ESLint, typescript-eslint, Prettier), a strict `tsconfig.json` that also suits Node's type stripping, `eslint.config.js` with strict type-checked rules, `src/index.ts`, a `mise.toml` for Node and pnpm, and a Dependabot configuration for pnpm's lockfile, plus checks in `AGENTS.md`: typecheck, lint (Prettier and ESLint), and test |
 | `web` | A no-build static site in `site/` (`index.html`, `styles.css`, and `main.js`, loaded as a module), checked by Prettier, html-validate, stylelint, ESLint, and TypeScript through JSDoc, with the same `mise.toml` and Dependabot configuration as `typescript` |
 
+The Node kinds share `mise.toml`, which installs Node and pnpm, and `pnpm-workspace.yaml`, which makes pnpm refuse any package version younger than Dependabot's 7-day cooldown.
+
 ## Usage
 
 ```sh

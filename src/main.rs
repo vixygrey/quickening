@@ -1330,6 +1330,7 @@ mod tests {
                 "eslint.config.js",
                 "mise.toml",
                 "package.json",
+                "pnpm-workspace.yaml",
                 "src/index.ts",
                 "tsconfig.json",
             ]
@@ -1761,10 +1762,10 @@ mod tests {
         let files = render("typescript", &test_vars(&options("typescript"))).unwrap();
         let package = &files["package.json"];
         for pin in [
-            "\"@types/node\": \"26.6.12\"",
+            "\"@types/node\": \"26.6.11\"",
             "\"typescript\": \"6.0.3\"",
-            "\"eslint\": \"10.17.0\"",
-            "\"typescript-eslint\": \"8.75.0\"",
+            "\"eslint\": \"10.16.0\"",
+            "\"typescript-eslint\": \"8.74.0\"",
             "\"prettier\": \"3.10.2\"",
         ] {
             assert!(package.contains(pin), "{package}");
@@ -1848,7 +1849,7 @@ mod tests {
         assert!(html.contains("<script type=\"module\" src=\"main.js\"></script>"));
         let package = &files["package.json"];
         for pin in [
-            "\"html-validate\": \"11.29.0\"",
+            "\"html-validate\": \"11.27.0\"",
             "\"prettier\": \"3.10.2\"",
             "\"stylelint\": \"18.2.0\"",
             "\"stylelint-config-standard\": \"41.1.0\"",
@@ -1912,9 +1913,9 @@ mod tests {
         assert!(page.contains("from \"#lib/greeting.ts\""));
         let package = &files["package.json"];
         for pin in [
-            "\"@sveltejs/kit\": \"3.5.2\"",
+            "\"@sveltejs/kit\": \"3.5.0\"",
             "\"@sveltejs/adapter-static\": \"4.0.1\"",
-            "\"svelte\": \"5.61.0\"",
+            "\"svelte\": \"5.60.2\"",
             "\"typescript\": \"6.0.3\"",
             "\"#lib/*\": \"./src/lib/*\"",
         ] {
@@ -1962,7 +1963,7 @@ mod tests {
         assert!(page.contains("<h1>R&amp;D &#123;Lab&#125;</h1>"), "{page}");
         let package = &files["package.json"];
         for pin in [
-            "\"astro\": \"7.5.1\"",
+            "\"astro\": \"7.4.14\"",
             "\"@astrojs/check\": \"0.9.12\"",
             "\"typescript\": \"6.0.3\"",
             "\"vitest\": \"5.1.2\"",
@@ -2120,6 +2121,41 @@ mod tests {
                 "{kind}: .prettierrc.json doesn't keep .markdownlint.jsonc free of trailing commas"
             );
             assert!(!files[".markdownlint.jsonc"].contains(",\n}"), "{kind}");
+        }
+    }
+
+    #[test]
+    fn pnpm_refuses_versions_younger_than_dependabots_cooldown() {
+        // A version Dependabot would still be waiting on must not install either, so a
+        // template pinned by hand to a too-young release fails templates.yml (ADR-0019).
+        for (kind, _) in KINDS {
+            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            if !files.contains_key("package.json") {
+                continue;
+            }
+            let workspace = files
+                .get("pnpm-workspace.yaml")
+                .unwrap_or_else(|| panic!("{kind}: no pnpm-workspace.yaml"));
+            let minutes: u32 = workspace
+                .lines()
+                .find_map(|line| line.trim().strip_prefix("minimumReleaseAge: "))
+                .unwrap_or_else(|| panic!("{kind}: no minimumReleaseAge"))
+                .parse()
+                .unwrap_or_else(|e| panic!("{kind}: minimumReleaseAge: {e}"));
+            let dependabot = &files[".github/dependabot.yml"];
+            let days: Vec<u32> = dependabot
+                .lines()
+                .filter_map(|line| line.trim().strip_prefix("default-days: "))
+                .map(|d| d.parse().unwrap())
+                .collect();
+            assert!(!days.is_empty(), "{kind}: no Dependabot cooldown");
+            for day in days {
+                assert_eq!(
+                    minutes,
+                    day * 24 * 60,
+                    "{kind}: pnpm's minimum and Dependabot's cooldown"
+                );
+            }
         }
     }
 
