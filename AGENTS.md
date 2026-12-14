@@ -21,6 +21,7 @@ CI runs the Rust checks below, and generates a project of every kind and runs th
 | A design choice | The relevant record in [docs/decisions/](docs/decisions/) |
 | Anything under `templates/`, or how files are rendered | [ADR-0005](docs/decisions/0005-template-layout.md), [ADR-0011](docs/decisions/0011-shared-layers.md), and [Template rules](#template-rules) below |
 | Markdown in any template, or `.markdownlint.jsonc` | [ADR-0015](docs/decisions/0015-markdown-lint.md) |
+| Quickening's own Markdown, or `.markdownlintignore` | [ADR-0016](docs/decisions/0016-lint-own-markdown.md) |
 | Any user-facing text, command output, or wording a model reads | The [Theme rules](#theme-rules) below and [.assets/BRAND.md](.assets/BRAND.md) |
 
 Add a row whenever a decision record governs a specific area of the code.
@@ -178,6 +179,7 @@ cargo test --workspace --locked
 ```
 
 Run all three before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.
+The `Markdown` job in `.github/workflows/templates.yml` also lints Quickening's own Markdown with `rumdl check .` ([ADR-0016](docs/decisions/0016-lint-own-markdown.md)); run it too if you change any, with the rumdl release that job names.
 
 - Rust 2024 edition. `rust-toolchain.toml` pins the Rust release the project builds with, and Dependabot moves it to each new stable release. `Cargo.toml`'s `rust-version` is the oldest Rust the project supports; raise it only when the code needs a newer release. New Rust projects start on the release pinned here ([ADR-0006](docs/decisions/0006-rust-toolchain-pin.md)).
 - Every error is typed and carries what happened, why, and what to do next.

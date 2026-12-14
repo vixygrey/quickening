@@ -22,10 +22,15 @@ Quickening scaffolds every new room, so the set it writes becomes the estate's s
   | `writ.yml` | Writ (planned work) | Work the maintainers have decided to do | none |
 
 - Each name carries its plain meaning in parentheses, and each form's title starts with its name (`grievance: `, `petition: `, `writ: `).
+
 - Labels are GitHub's defaults. No default label fits planned work, so a writ has none.
+
 - Blank issues are off, because planned work has its own form. `config.yml` links to private vulnerability reporting, so security problems stay out of public issues.
+
 - `.github/pull_request_template.md` has one heading for each part of the pull request body that AGENTS.md asks for.
+
 - The forms stay general. A room adds its own fields in its own repository.
+
 - Links to the repository use a `{{repo}}` variable, set by `--repo` and defaulting to the project name, because a repository's name can differ from its project's (Hexward's repository is `hexward-mcp`).
 
 ## Consequences

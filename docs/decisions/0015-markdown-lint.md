@@ -27,7 +27,7 @@ Nothing checked the Markdown Quickening generates: #59, a template failing MD041
 - Every Node kind's `.prettierrc.json` turns Prettier's trailing commas off for `.markdownlint.jsonc`, so Prettier still checks the file's formatting but leaves it parseable by rumdl. The `node` layer writes that file, and a kind that replaces it, for its Prettier plugin, keeps the override; a test checks every kind.
 - Quickening's `templates.yml` has a `Markdown` job that generates every kind `quickening kinds` lists and runs `rumdl check` in each, with that project's own configuration, so a template change that breaks the lint fails CI.
 - The job installs rumdl with its own action, pinned by commit SHA, and names the same release in the action's `version` input. Dependabot updates only the SHA and its comment, so a test requires the two to match, and Dependabot's update fails until the `version` input is moved too.
-- Linting Quickening's own Markdown is a separate decision.
+- Linting Quickening's own Markdown is a separate decision ([ADR-0016](0016-lint-own-markdown.md)).
 
 ## Consequences
 
