@@ -49,6 +49,11 @@ updates:
       default-days: 7
     commit-message:
       prefix: "build(deps)"
+    ignore:
+      # SvelteKit 3.5 and svelte-check accept TypeScript ^6.0.0 || ^7.1.0. Remove this
+      # once they accept the TypeScript 7 release Dependabot offers.
+      - dependency-name: typescript
+        versions: ["7.0.x"]
   # Quickening only: the versions the Astro template starts new projects on.
   - package-ecosystem: npm
     directory: /templates/astro
@@ -58,3 +63,8 @@ updates:
       default-days: 7
     commit-message:
       prefix: "build(deps)"
+    ignore:
+      # @astrojs/check accepts TypeScript ^5.0.0 || ^6.0.0. Remove this once it
+      # accepts TypeScript 7.
+      - dependency-name: typescript
+        versions: ["7.x"]
