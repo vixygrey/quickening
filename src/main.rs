@@ -20,6 +20,11 @@ mod layout;
 include!(concat!(env!("OUT_DIR"), "/templates.rs"));
 
 const DEFAULT_OWNER: &str = "vixygrey";
+/// Where Landing, the reusable workflow every room's `land.yml` calls, is published
+/// (ADR-0020).
+const QUICKENING_REMOTE: &str = "https://github.com/vixygrey/quickening";
+/// What `land.yml` names in place of a commit when the release's tag can't be read.
+const UNPINNED: &str = "not-pinned";
 const UNDECIDED: &str = "_to be decided_";
 
 const USAGE: &str = "\
@@ -518,7 +523,13 @@ fn escape_html(text: &str) -> String {
     out
 }
 
-fn variables(options: &Options, date: &str) -> BTreeMap<&'static str, String> {
+/// The template variables for `options`, written on `date`, with `land.yml` pinned to
+/// `landing_commit`.
+fn variables(
+    options: &Options,
+    date: &str,
+    landing_commit: &str,
+) -> BTreeMap<&'static str, String> {
     let undecided = |value: &Option<String>| value.clone().unwrap_or_else(|| UNDECIDED.to_string());
     let display_name = options
         .display_name
@@ -568,6 +579,8 @@ fn variables(options: &Options, date: &str) -> BTreeMap<&'static str, String> {
     vars.insert("display_name_html", escape_html(&display_name));
     vars.insert("display_name", display_name);
     vars.insert("date", date.to_string());
+    vars.insert("landing_commit", landing_commit.to_string());
+    vars.insert("quickening_version", env!("CARGO_PKG_VERSION").to_string());
 
     if options.kind == "rust" {
         vars.insert("rust_toolchain", RUST_TOOLCHAIN.to_string());
@@ -684,7 +697,66 @@ fn generate_lockfile(root: &Path, repo_pending: bool) -> Result<(), Error> {
 }
 
 /// The steps left to the user after `quickening new`, in the order to take them.
-fn next_steps(options: &Options, repository: Option<&Repository>) -> Vec<String> {
+/// The tag of this Quickening's release, which every room's `land.yml` pins (ADR-0020).
+fn release_tag() -> String {
+    format!("v{}", env!("CARGO_PKG_VERSION"))
+}
+
+/// The commit this Quickening's release tag names, read with `git ls-remote`, so
+/// `land.yml` can pin Landing to it (ADR-0020). An error says why it couldn't be read.
+fn landing_commit() -> Result<String, String> {
+    let tag = release_tag();
+    let output = Command::new("git")
+        .args(["ls-remote", QUICKENING_REMOTE])
+        .arg(format!("refs/tags/{tag}"))
+        .arg(format!("refs/tags/{tag}^{{}}"))
+        .output()
+        .map_err(|e| format!("couldn't run git: {e}"))?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+    }
+    tagged_commit(&String::from_utf8_lossy(&output.stdout), &tag)
+        .ok_or_else(|| format!("{QUICKENING_REMOTE} has no tag {tag}"))
+}
+
+/// The commit `tag` names in `git ls-remote` output: the commit an annotated tag points
+/// to (its `^{}` line), or a lightweight tag's own.
+fn tagged_commit(ls_remote: &str, tag: &str) -> Option<String> {
+    let lines: Vec<(&str, &str)> = ls_remote
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .collect();
+    let find = |name: &str| {
+        lines
+            .iter()
+            .find(|(_, reference)| *reference == name)
+            .map(|(commit, _)| *commit)
+    };
+    find(&format!("refs/tags/{tag}^{{}}"))
+        .or_else(|| find(&format!("refs/tags/{tag}")))
+        .filter(|commit| commit.len() == 40 && commit.chars().all(|c| c.is_ascii_hexdigit()))
+        .map(str::to_string)
+}
+
+/// Whether `kind` writes a CI workflow (ADR-0012).
+fn has_ci(kind: &str) -> bool {
+    KIND_LAYERS
+        .iter()
+        .filter(|(name, _)| *name == kind)
+        .flat_map(|(_, layers)| layers.iter())
+        .any(|layer| {
+            let path = format!("{layer}/dot-github/workflows/ci.yml");
+            TEMPLATES.iter().any(|(template, _)| *template == path)
+        })
+}
+
+/// What to do once the project is written. `unpinned` is why `land.yml` couldn't be
+/// pinned, when it couldn't.
+fn next_steps(
+    options: &Options,
+    repository: Option<&Repository>,
+    unpinned: Option<&str>,
+) -> Vec<String> {
     let mut notes: Vec<String> = Vec::new();
     if repository == Some(&Repository::Git) {
         notes.push(
@@ -720,6 +792,16 @@ fn next_steps(options: &Options, repository: Option<&Repository>) -> Vec<String>
                 .into(),
         );
     }
+    if let Some(reason) = unpinned {
+        let tag = release_tag();
+        notes.push(format!(
+            "Pin .github/workflows/land.yml to Quickening {tag}, which couldn't be read \
+             ({reason}): run `git ls-remote {QUICKENING_REMOTE} 'refs/tags/{tag}^{{}}' \
+             refs/tags/{tag}`, and put the commit it prints (the `^{{}}` line's, when \
+             there is one) in place of `{UNPINNED}` in its `uses:` line. Until then GitHub \
+             rejects the workflow when it is started."
+        ));
+    }
     let owner = &options.owner;
     let repo = options.repo.as_deref().unwrap_or(&options.name);
     notes.push(format!(
@@ -739,11 +821,25 @@ fn next_steps(options: &Options, repository: Option<&Repository>) -> Vec<String>
          needs: `gh api -X PUT repos/{owner}/{repo}/private-vulnerability-reporting`."
     ));
     notes.push(
-        "Protect `main` on GitHub (Settings, then Rules): require pull requests, signed \
-         commits, and the CI workflow's `Checks` job (GitHub offers a check only after \
-         it has run once)."
+        "Set up landing (ADR-0020 in Quickening): add an environment named `land` \
+         (Settings, then Environments) that allows deployments only from `main`, with you \
+         as its required reviewer. Make a key for it with `ssh-keygen -t ed25519 -N '' -C land \
+         -f land`, add `land.pub` as a deploy key with write access (Settings, then Deploy \
+         keys) and the contents of `land` as the environment's `LAND_DEPLOY_KEY` secret, \
+         then delete both files."
             .into(),
     );
+    let requirements = if has_ci(&options.kind) {
+        "pull requests, signed commits, linear history, and the CI workflow's `Checks` job \
+         (GitHub offers a check only after it has run once)"
+    } else {
+        "pull requests, signed commits, and linear history"
+    };
+    notes.push(format!(
+        "Protect `main` with a ruleset (Settings, then Rules) that requires {requirements}, \
+         with the deploy key as its only bypass actor. Land each pull request with `gh workflow run land.yml --ref main -f \
+         pull-request=<number>`, never the merge button, which can't keep commits signed."
+    ));
     notes
 }
 
@@ -794,7 +890,12 @@ fn creation_report(
 
 /// Writes the project and returns what to print about it.
 fn create(options: &Options) -> Result<String, Error> {
-    let vars = variables(options, &utc_date(std::time::SystemTime::now())?);
+    let landing = landing_commit();
+    let vars = variables(
+        options,
+        &utc_date(std::time::SystemTime::now())?,
+        landing.as_deref().unwrap_or(UNPINNED),
+    );
     let files = render(&options.kind, &vars)?;
     let root = options
         .into
@@ -814,7 +915,11 @@ fn create(options: &Options) -> Result<String, Error> {
         None
     };
 
-    let notes = next_steps(options, repository.as_ref());
+    let notes = next_steps(
+        options,
+        repository.as_ref(),
+        landing.as_ref().err().map(String::as_str),
+    );
     Ok(creation_report(
         options,
         &root,
@@ -881,8 +986,11 @@ mod tests {
     use super::*;
 
     /// Variables for tests, with a fixed date so tests never depend on the clock.
+    /// The commit tests pin `land.yml` to.
+    const TEST_LANDING_COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
     fn test_vars(options: &Options) -> BTreeMap<&'static str, String> {
-        variables(options, "2026-12-13")
+        variables(options, "2026-12-13", TEST_LANDING_COMMIT)
     }
 
     fn args(list: &[&str]) -> Vec<String> {
@@ -1066,6 +1174,31 @@ mod tests {
                     extra.matches("- package-ecosystem:").count(),
                     node_kinds.len(),
                     "{extra}"
+                );
+            } else if path == ".github/workflows/land.yml" {
+                // Quickening calls its own Landing, on main; every room calls a release.
+                // From `name: Land` on, the two differ only in that line.
+                let body = |text: &str| -> String {
+                    let start = text
+                        .find("name: Land\n")
+                        .unwrap_or_else(|| panic!("{path} has no `name: Land`"));
+                    text[start..]
+                        .lines()
+                        .map(|line| {
+                            if line.trim_start().starts_with("uses: ") {
+                                "    uses: <Landing>"
+                            } else {
+                                line
+                            }
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                };
+                assert!(own.contains("    uses: ./.github/workflows/landing.yml\n"));
+                assert_eq!(
+                    body(&own),
+                    body(&files[path]),
+                    "Quickening's own {path} differs from the template"
                 );
             } else {
                 assert_eq!(
@@ -1350,6 +1483,7 @@ mod tests {
                 ".github/dependabot.yml",
                 ".github/pull_request_template.md",
                 ".github/workflows/ci.yml",
+                ".github/workflows/land.yml",
                 ".gitignore",
                 ".markdownlint.jsonc",
                 ".pre-commit-config.yaml",
@@ -1491,7 +1625,7 @@ mod tests {
         );
         assert!(files["Cargo.toml"].contains(&format!("rust-version = \"{RUST_VERSION}\"\n")));
         for (kind, ecosystems) in [
-            ("base", &["pre-commit"][..]),
+            ("base", &["github-actions", "pre-commit"][..]),
             (
                 "rust",
                 &["cargo", "rust-toolchain", "github-actions", "pre-commit"][..],
@@ -2062,18 +2196,106 @@ mod tests {
         ])) else {
             panic!("should parse");
         };
-        let steps = next_steps(&options, Some(&Repository::Colocated));
-        let github: Vec<&String> = steps.iter().rev().take(4).rev().collect();
+        let steps = next_steps(&options, Some(&Repository::Colocated), None);
+        let github: Vec<&String> = steps.iter().rev().take(5).rev().collect();
         assert!(github[0].contains("gh repo create someone/sample-site --private --source ."));
         assert!(
             github[1].contains("jj push --bookmark main")
                 && github[1].contains("git push -u origin main")
         );
         assert!(github[2].contains("repos/someone/sample-site/private-vulnerability-reporting"));
-        assert!(github[3].contains("signed commits"));
+        assert!(github[3].contains("`land`") && github[3].contains("`LAND_DEPLOY_KEY`"));
+        assert!(github[4].contains("signed commits") && github[4].contains("only bypass actor"));
+        // `base` has no CI workflow, so there is no `Checks` job to require.
+        assert!(!github[4].contains("`Checks`"));
         assert!(!steps.iter().any(|s| s.contains("jj isn't installed")));
-        let git_only = next_steps(&options, Some(&Repository::Git));
+        assert!(!steps.iter().any(|s| s.contains(UNPINNED)));
+        let git_only = next_steps(&options, Some(&Repository::Git), None);
         assert!(git_only[0].contains("jj isn't installed"));
+    }
+
+    #[test]
+    fn a_kind_with_ci_asks_for_its_checks_to_be_required() {
+        let steps = next_steps(&options("rust"), Some(&Repository::Colocated), None);
+        let ruleset = steps.last().unwrap();
+        assert!(ruleset.contains("`Checks` job"), "{ruleset}");
+        assert!(has_ci("rust") && has_ci("typescript") && !has_ci("base"));
+    }
+
+    #[test]
+    fn an_unpinned_land_workflow_says_how_to_pin_it() {
+        let steps = next_steps(
+            &options("base"),
+            Some(&Repository::Colocated),
+            Some("could not resolve host"),
+        );
+        let tag = release_tag();
+        let note = steps
+            .iter()
+            .find(|s| s.contains(UNPINNED))
+            .expect("a note on pinning land.yml");
+        assert!(note.contains("could not resolve host"), "{note}");
+        assert!(
+            note.contains(&format!(
+                "git ls-remote {QUICKENING_REMOTE} 'refs/tags/{tag}^{{}}'"
+            )),
+            "{note}"
+        );
+    }
+
+    #[test]
+    fn the_release_tag_names_the_commit_it_points_to() {
+        let tag = "v0.2.0";
+        let tagged = "1111111111111111111111111111111111111111";
+        let object = "2222222222222222222222222222222222222222";
+        // An annotated tag: the `^{}` line names the commit, the other the tag object.
+        let annotated = format!("{object}\trefs/tags/v0.2.0\n{tagged}\trefs/tags/v0.2.0^{{}}\n");
+        assert_eq!(tagged_commit(&annotated, tag).as_deref(), Some(tagged));
+        // A lightweight tag names the commit itself.
+        let lightweight = format!("{tagged}\trefs/tags/v0.2.0\n");
+        assert_eq!(tagged_commit(&lightweight, tag).as_deref(), Some(tagged));
+        assert_eq!(tagged_commit("", tag), None);
+        assert_eq!(
+            tagged_commit(&format!("{tagged}\trefs/tags/v0.2.1\n"), tag),
+            None
+        );
+        assert_eq!(tagged_commit("not-a-sha\trefs/tags/v0.2.0\n", tag), None);
+    }
+
+    #[test]
+    fn every_kind_lands_through_a_pinned_landing_workflow() {
+        let version = env!("CARGO_PKG_VERSION");
+        for (kind, _) in KINDS {
+            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let land = &files[".github/workflows/land.yml"];
+            assert!(
+                land.contains(&format!(
+                    "    uses: vixygrey/quickening/.github/workflows/landing.yml@{TEST_LANDING_COMMIT} # v{version}\n"
+                )),
+                "{kind}: {land}"
+            );
+            assert!(land.contains("  workflow_dispatch:\n"), "{kind}");
+            assert!(
+                land.contains("pull-request: ${{ inputs.pull-request }}\n"),
+                "{kind}"
+            );
+            assert!(!land.contains("secrets:"), "{kind}: no secrets are passed");
+            // Dependabot moves the pin, so every kind watches the workflows.
+            let dependabot = &files[".github/dependabot.yml"];
+            assert!(
+                dependabot.contains("- package-ecosystem: github-actions\n"),
+                "{kind}: {dependabot}"
+            );
+            // AGENTS.md and CONTRIBUTING.md say how pull requests land.
+            assert!(
+                files["AGENTS.md"].contains("quickening land-check <number>"),
+                "{kind}"
+            );
+            assert!(
+                files["CONTRIBUTING.md"].contains("`Land` workflow"),
+                "{kind}"
+            );
+        }
     }
 
     /// The commands a kind's CI workflow runs after setting up its tools, in order.
