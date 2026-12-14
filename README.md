@@ -21,9 +21,10 @@ Quickening the tool scaffolds a new project with the conventions every room on t
 
 | File | What it is |
 | --- | --- |
-| `AGENTS.md` | General guidance for AI coding agents: writing style, a link to the estate's theme rules, "do it right the first time", jj by default with git as the fallback, issue-first trunk-based work, approval for every `gh` command, atomic Conventional Commits, and the checks to run |
+| `AGENTS.md` | General guidance for AI coding agents: writing style, a link to the estate's theme rules, "do it right the first time", jj by default with git as the fallback, issue-first trunk-based work, approval for every `gh` command outside a short, named list, atomic Conventional Commits, and the checks to run |
 | `.assets/BRAND.md` | A starter brand guide: name, room, glyph, hook, motif, and asset slots, pointing to the estate's master guide for palette and type |
 | `README.md` | A starter README: the masthead slot, the glyph and name, the hook, the description, and links to AGENTS.md, the decision records, and the brand guide. A glyph or hook left out is left out of the README too |
+| `CONTRIBUTING.md` | A short guide for people: the issue forms, private security reports, branching, signed Conventional Commits, and pull requests, pointing to AGENTS.md for the full rules |
 | `docs/decisions/` | A decision record index, a template, and ADR-0001 |
 | `.github/` | Issue forms (Grievance for bug reports, Petition for feature requests, Writ for planned work), a private security-report link, a pull request template, and, for every kind but `base`, a CI workflow that runs the kind's checks |
 | `.pre-commit-config.yaml` | A gitleaks secret scan, of staged changes before a git commit and of the commits being pushed before a push, which jj users run through the estate's `jj push` alias |

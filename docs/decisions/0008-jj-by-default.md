@@ -1,6 +1,6 @@
 # ADR-0008: Every room uses jj by default, colocated with git, and asks before every gh command
 
-**Status:** Accepted
+**Status:** Accepted, amended by [ADR-0017](0017-gh-commands-without-asking.md)
 **Date:** 2026-12-13, in UTC
 **Refs:** [#25](https://github.com/vixygrey/quickening/issues/25)
 
