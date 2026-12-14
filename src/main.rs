@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
@@ -53,6 +53,9 @@ Options for `new`:
 #[derive(Debug)]
 enum Error {
     Usage(String),
+    /// Whatever was reading the output stopped reading, such as `head` or a closed pager.
+    OutputClosed,
+    Output(io::Error),
     NotEmpty(PathBuf),
     Io {
         path: PathBuf,
@@ -80,6 +83,15 @@ enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Error::OutputClosed => write!(
+                f,
+                "Whatever was reading Quickening's output stopped before it was all printed."
+            ),
+            Error::Output(source) => write!(
+                f,
+                "Could not print to standard output: {source}.\n\
+                 Check where the output is going, then run the command again."
+            ),
             Error::Usage(message) => {
                 write!(f, "{message}\nRun `quickening --help` to see the usage.")
             }
@@ -700,7 +712,53 @@ fn next_steps(options: &Options, repository: Option<&Repository>) -> Vec<String>
     notes
 }
 
-fn create(options: &Options) -> Result<(), Error> {
+/// Writes `text` to `out` and flushes it. A reader that has stopped reading, such as `head`,
+/// is `Error::OutputClosed`, which `main` treats as a clean exit; any other failure is an
+/// error to report.
+fn write_output(out: &mut impl Write, text: &str) -> Result<(), Error> {
+    out.write_all(text.as_bytes())
+        .and_then(|()| out.flush())
+        .map_err(|e| match e.kind() {
+            io::ErrorKind::BrokenPipe => Error::OutputClosed,
+            _ => Error::Output(e),
+        })
+}
+
+/// What `quickening new` prints once the project is written: the files, the repository,
+/// and the next steps.
+fn creation_report(
+    options: &Options,
+    root: &Path,
+    written: &[&str],
+    repository: Option<&Repository>,
+    notes: &[String],
+) -> String {
+    let mut out = format!(
+        "Created {} ({}) in {}, {} files.\n",
+        options.name,
+        options.kind,
+        root.display(),
+        written.len()
+    );
+    for file in written {
+        out.push_str(&format!("  {file}\n"));
+    }
+    match repository {
+        Some(Repository::Colocated) => out.push_str("It is a colocated jj and git repository.\n"),
+        Some(Repository::Git) => out.push_str("It is a git repository.\n"),
+        None => {}
+    }
+    if !notes.is_empty() {
+        out.push_str("\nNext:\n");
+        for note in notes {
+            out.push_str(&format!("  - {note}\n"));
+        }
+    }
+    out
+}
+
+/// Writes the project and returns what to print about it.
+fn create(options: &Options) -> Result<String, Error> {
     let vars = variables(options, &utc_date(std::time::SystemTime::now())?);
     let files = render(&options.kind, &vars)?;
     let root = options
@@ -722,29 +780,13 @@ fn create(options: &Options) -> Result<(), Error> {
     };
 
     let notes = next_steps(options, repository.as_ref());
-
-    println!(
-        "Created {} ({}) in {}, {} files.",
-        options.name,
-        options.kind,
-        root.display(),
-        written.len()
-    );
-    for file in written {
-        println!("  {file}");
-    }
-    match repository {
-        Some(Repository::Colocated) => println!("It is a colocated jj and git repository."),
-        Some(Repository::Git) => println!("It is a git repository."),
-        None => {}
-    }
-    if !notes.is_empty() {
-        println!("\nNext:");
-        for note in notes {
-            println!("  - {note}");
-        }
-    }
-    Ok(())
+    Ok(creation_report(
+        options,
+        &root,
+        &written,
+        repository.as_ref(),
+        &notes,
+    ))
 }
 
 /// What `quickening --help` prints, with every kind listed from `KINDS`.
@@ -772,22 +814,28 @@ fn kinds_listing() -> String {
 }
 
 fn run(args: &[String]) -> Result<(), Error> {
-    match parse(args)? {
-        Cli::Help => print!("{}", usage()),
-        Cli::Version => println!("{}", version_line()),
-        Cli::Kinds => print!("{}", kinds_listing()),
+    let text = match parse(args)? {
+        Cli::Help => usage(),
+        Cli::Version => format!("{}\n", version_line()),
+        Cli::Kinds => kinds_listing(),
         Cli::New(options) => create(&options)?,
-    }
-    Ok(())
+    };
+    write_output(&mut io::stdout().lock(), &text)
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
+        // Everything the command does happens before it prints, so a reader that stopped
+        // reading leaves nothing undone and nobody to tell: exit cleanly.
+        Err(Error::OutputClosed) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("error: {error}");
-            ExitCode::FAILURE
+            // The exit code reports the failure either way. If standard error can't be
+            // written either, that exit code is the only report left.
+            match writeln!(io::stderr().lock(), "error: {error}") {
+                Ok(()) | Err(_) => ExitCode::FAILURE,
+            }
         }
     }
 }
@@ -1991,6 +2039,34 @@ mod tests {
         let mut expected = with_ci.clone();
         expected.sort_unstable();
         assert_eq!(tested, expected, "every kind with a CI workflow is tested");
+    }
+
+    #[test]
+    fn output_tells_a_closed_reader_from_a_real_failure() {
+        /// A writer that fails every write with `kind`.
+        struct Failing(io::ErrorKind);
+        impl Write for Failing {
+            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+                Err(io::Error::new(self.0, "refused"))
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let mut buffer = Vec::new();
+        write_output(&mut buffer, "hello\n").unwrap();
+        assert_eq!(buffer, b"hello\n");
+
+        let closed = write_output(&mut Failing(io::ErrorKind::BrokenPipe), "x");
+        assert!(matches!(closed, Err(Error::OutputClosed)), "{closed:?}");
+
+        let full = write_output(&mut Failing(io::ErrorKind::StorageFull), "x").unwrap_err();
+        assert!(matches!(full, Error::Output(_)), "{full:?}");
+        assert!(
+            full.to_string()
+                .contains("Could not print to standard output")
+        );
     }
 
     #[test]
