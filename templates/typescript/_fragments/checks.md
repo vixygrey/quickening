@@ -1,13 +1,15 @@
 ## TypeScript checks
 
 ```sh
-npm run typecheck
-npm test
+pnpm typecheck
+pnpm test
 ```
 
 Run both before every pull request; CI, once it exists, runs the same commands.
 
+- mise installs Node and pnpm at the major versions in `mise.toml`: run `mise trust && mise install` once after cloning.
 - `strict` stays on in `tsconfig.json`. Never loosen a compiler option to get a change through.
+- The code also runs directly under Node, which strips types: import local files with their `.ts` extension, and use only syntax Node can strip (`erasableSyntaxOnly` refuses the rest, such as `enum`).
 - No `any`. Use `unknown` and narrow it.
 - Every error carries what happened, why, and what to do next. Never leave a promise rejection unhandled.
-- Commit `package-lock.json`, and install with `npm ci` in automation.
+- Commit `pnpm-lock.yaml`, and install with `pnpm install --frozen-lockfile` in automation.

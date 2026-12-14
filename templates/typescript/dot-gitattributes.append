@@ -1,4 +1,4 @@
 # Node / TypeScript
 # GitHub collapses the lockfile in pull request diffs and leaves it out of the
 # language statistics.
-package-lock.json linguist-generated=true
+pnpm-lock.yaml linguist-generated=true

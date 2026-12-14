@@ -1,0 +1,7 @@
+# The tools this project uses, installed by mise (https://mise.jdx.dev).
+# Major versions only: mise installs the newest release of each, so they stay
+# current without a bot. Move a major version up by hand when it is released.
+# Run `mise trust && mise install` once after cloning.
+[tools]
+node = "26"
+pnpm = "12"

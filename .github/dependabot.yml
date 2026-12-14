@@ -21,3 +21,13 @@ updates:
       default-days: 7
     commit-message:
       prefix: "build(deps)"
+  # Quickening only: the versions the TypeScript template starts new projects on
+  # (ADR-0010). Everything above is what Quickening writes for a Rust project.
+  - package-ecosystem: npm
+    directory: /templates/typescript
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "build(deps)"
