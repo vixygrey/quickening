@@ -1,6 +1,6 @@
 //! Embeds every file under `templates/` into the binary as a static table, lists the kinds
-//! from the folders there (ADR-0005), and records the Rust release Quickening pins, which new
-//! Rust projects start on (ADR-0006).
+//! from the folders there and the layers each builds from (ADR-0005, ADR-0011), and records
+//! the Rust release Quickening pins, which new Rust projects start on (ADR-0006).
 
 #[path = "src/layout.rs"]
 mod layout;
@@ -25,8 +25,12 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let kinds = layout::kinds(&root)?;
     out.push_str("pub static KINDS: &[(&str, &str)] = &[\n");
-    for (name, summary) in &kinds {
-        writeln!(out, "    ({name:?}, {summary:?}),")?;
+    for kind in &kinds {
+        writeln!(out, "    ({:?}, {:?}),", kind.name, kind.summary)?;
+    }
+    out.push_str("];\n\npub static KIND_LAYERS: &[(&str, &[&str])] = &[\n");
+    for kind in &kinds {
+        writeln!(out, "    ({:?}, &{:?}),", kind.name, kind.layers)?;
     }
     out.push_str("];\n\npub static TEMPLATES: &[(&str, &str)] = &[\n");
 
@@ -36,8 +40,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             .to_str()
             .ok_or_else(|| format!("template path is not UTF-8: {}", file.display()))?
             .replace('\\', "/");
-        // A kind's summary is read above; it is not a file to write into a project.
-        if relative.split_once('/').map(|(_, rest)| rest) == Some(layout::KIND_FILE) {
+        // A kind's summary and layer list are read above; they are not files to write.
+        let in_kind = relative.split_once('/').map(|(_, rest)| rest);
+        if in_kind == Some(layout::KIND_FILE) || in_kind == Some(layout::LAYERS_FILE) {
             continue;
         }
         let absolute = file
