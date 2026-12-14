@@ -2276,7 +2276,7 @@ mod tests {
             );
             assert!(land.contains("  workflow_dispatch:\n"), "{kind}");
             assert!(
-                land.contains("pull-request: ${{ inputs.pull-request }}\n"),
+                land.contains("pull-request: ${{ fromJSON(inputs.pull-request) }}\n"),
                 "{kind}"
             );
             assert!(!land.contains("secrets:"), "{kind}: no secrets are passed");
