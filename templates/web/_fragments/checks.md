@@ -1,0 +1,15 @@
+## Web checks
+
+```sh
+pnpm check
+```
+
+Run it before every pull request; CI, once it exists, runs the same command.
+It checks formatting with Prettier, the HTML with html-validate, and the JavaScript with TypeScript, through its JSDoc comments.
+`pnpm format` fixes formatting.
+
+- The site is the `site/` folder, served as it is: there is no build step. Preview it with any static server, for example `python3 -m http.server -d site`; browsers don't load JavaScript modules from `file://` pages.
+- mise installs Node and pnpm at the major versions in `mise.toml`: run `mise trust && mise install` once after cloning.
+- Type JavaScript with JSDoc comments, and never loosen `tsconfig.json` to get a change through.
+- Every error carries what happened, why, and what to do next. Never leave a promise rejection unhandled.
+- Commit `pnpm-lock.yaml`, and install with `pnpm install --frozen-lockfile` in automation.
