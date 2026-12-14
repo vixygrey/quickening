@@ -5,7 +5,7 @@ pnpm check
 ```
 
 Run it before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same command on every pull request and every push to `main`.
-It checks formatting with Prettier, the HTML with html-validate, the CSS with stylelint, and the JavaScript with TypeScript, through its JSDoc comments.
+It checks formatting with Prettier, the HTML with html-validate, the CSS with stylelint, and the JavaScript with ESLint for mistakes and TypeScript, through its JSDoc comments, for types.
 `pnpm format` fixes formatting.
 
 - The site is the `site/` folder, served as it is: there is no build step. Preview it with any static server, for example `python3 -m http.server -d site`; browsers don't load JavaScript modules from `file://` pages.

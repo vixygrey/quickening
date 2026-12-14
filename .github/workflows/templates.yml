@@ -26,13 +26,13 @@ jobs:
           - kind: rust
             checks: cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked
           - kind: typescript
-            checks: pnpm typecheck && pnpm test
+            checks: pnpm typecheck && pnpm lint && pnpm test
           - kind: web
             checks: pnpm check
           - kind: sveltekit
-            checks: pnpm check && pnpm test && pnpm build
+            checks: pnpm check && pnpm lint && pnpm test && pnpm build
           - kind: astro
-            checks: pnpm check && pnpm test && pnpm build
+            checks: pnpm check && pnpm lint && pnpm test && pnpm build
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

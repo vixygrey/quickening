@@ -1,6 +1,6 @@
 # ADR-0010: TypeScript projects use pnpm, take Node and pnpm from mise, and pin their compiler exactly
 
-**Status:** Accepted
+**Status:** Accepted, amended by [ADR-0014](0014-linting-and-formatting.md)
 **Date:** 2026-12-13, in UTC
 **Refs:** [#11](https://github.com/vixygrey/quickening/issues/11), [ADR-0006](0006-rust-toolchain-pin.md)
 
