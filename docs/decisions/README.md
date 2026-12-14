@@ -19,8 +19,9 @@ To add one, copy [0000-template.md](0000-template.md) to the next number and add
 | [0010](0010-typescript-toolchain.md) | TypeScript projects use pnpm, take Node and pnpm from mise, and pin their compiler exactly | Accepted, amended by [0014](0014-linting-and-formatting.md) |
 | [0011](0011-shared-layers.md) | Kinds build on shared layers that live in templates/_layers/ | Accepted |
 | [0012](0012-ci-workflows.md) | Every kind with checks gets a CI workflow, and Quickening's own CI proves each kind's template | Accepted |
-| [0013](0013-secret-scanning.md) | Every project scans for secrets with gitleaks through pre-commit, at commit time with git and at push time with jj | Accepted |
+| [0013](0013-secret-scanning.md) | Every project scans for secrets with gitleaks through pre-commit, at commit time with git and at push time with jj | Accepted, amended by [0018](0018-push-scan-always-runs.md) |
 | [0014](0014-linting-and-formatting.md) | Node kinds lint with ESLint and format with Prettier, so the TypeScript kinds stay on TypeScript 6 | Accepted |
 | [0015](0015-markdown-lint.md) | Every room shares one Markdown lint configuration with line length off, and Quickening's CI lints what each kind generates | Accepted |
 | [0016](0016-lint-own-markdown.md) | Quickening lints its own Markdown with the rules it gives every room, leaving the raw templates to the rendered check | Accepted |
 | [0017](0017-gh-commands-without-asking.md) | A short, named list of gh commands runs without asking; every other gh command still needs approval | Accepted |
+| [0018](0018-push-scan-always-runs.md) | The push-time gitleaks scan always runs, because a secret added and removed within one push changes no file | Accepted |

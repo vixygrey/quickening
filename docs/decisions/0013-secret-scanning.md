@@ -1,6 +1,6 @@
 # ADR-0013: Every project scans for secrets with gitleaks through pre-commit, at commit time with git and at push time with jj
 
-**Status:** Accepted
+**Status:** Accepted, amended by [ADR-0018](0018-push-scan-always-runs.md)
 **Date:** 2026-12-14, in UTC
 **Refs:** [#56](https://github.com/vixygrey/quickening/issues/56), [vixygrey/hallow#232](https://github.com/vixygrey/hallow/issues/232), [ADR-0008](0008-jj-by-default.md)
 

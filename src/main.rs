@@ -2223,6 +2223,14 @@ mod tests {
             );
             assert!(config.contains("stages: [pre-commit]"), "{kind}");
             assert!(config.contains("stages: [pre-push]"), "{kind}");
+            // The push hook scans a range of commits, so it must run even when the range
+            // changes no file: a secret added and then removed leaves none (ADR-0018).
+            let push_hook = config
+                .split("- id: gitleaks")
+                .find(|hook| hook.contains("stages: [pre-push]"))
+                .unwrap_or_else(|| panic!("{kind}: no push-stage gitleaks hook"));
+            assert!(push_hook.contains("always_run: true"), "{kind}");
+            assert!(push_hook.contains("pass_filenames: false"), "{kind}");
             assert!(
                 config.contains("--log-opts=\"$PRE_COMMIT_FROM_REF..$PRE_COMMIT_TO_REF\""),
                 "{kind}"
