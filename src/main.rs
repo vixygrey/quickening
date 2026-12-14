@@ -452,6 +452,23 @@ fn derived_display_name(name: &str) -> String {
         .unwrap_or_default()
 }
 
+/// `text` with the five characters HTML treats specially written as entities, so it can be
+/// placed in element content or a quoted attribute.
+fn escape_html(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
 fn variables(options: &Options, date: &str) -> BTreeMap<&'static str, String> {
     let undecided = |value: &Option<String>| value.clone().unwrap_or_else(|| UNDECIDED.to_string());
     let display_name = options
@@ -499,6 +516,7 @@ fn variables(options: &Options, date: &str) -> BTreeMap<&'static str, String> {
             format!("{display_name} has not been described yet. Replace this line with one or two sentences on what it is.")
         }),
     );
+    vars.insert("display_name_html", escape_html(&display_name));
     vars.insert("display_name", display_name);
     vars.insert("date", date.to_string());
 
@@ -645,10 +663,13 @@ fn create(options: &Options) -> Result<(), Error> {
                 .into(),
         );
     }
-    if options.kind == "typescript" {
+    let on_node = KIND_LAYERS
+        .iter()
+        .any(|(kind, layers)| *kind == options.kind && layers.contains(&"_layers/node"));
+    if on_node {
         notes.push(
             "Run `mise trust && mise install` for Node and pnpm, then `pnpm install`, \
-             which installs the compiler and writes pnpm-lock.yaml; commit that file."
+             which installs the tools and writes pnpm-lock.yaml; commit that file."
                 .into(),
         );
     }
@@ -854,16 +875,34 @@ mod tests {
             let own = fs::read_to_string(root.join(path))
                 .unwrap_or_else(|e| panic!("Quickening's own {path}: {e}"));
             if path == ".github/dependabot.yml" {
-                // Quickening also watches the TypeScript template's starting versions
-                // (ADR-0010): what it writes for a Rust project, then that one entry.
+                // Quickening also watches the starting versions of every kind with a
+                // package.json (ADR-0010): what it writes for a Rust project, then one npm
+                // entry for each of those kinds, and nothing else.
                 let extra = own.strip_prefix(files[path].as_str()).unwrap_or_else(|| {
                     panic!("Quickening's own {path} doesn't start with the template")
                 });
-                assert!(
-                    extra.contains("directory: /templates/typescript\n"),
+                let node_kinds: Vec<&str> = TEMPLATES
+                    .iter()
+                    .filter_map(|(path, _)| path.strip_suffix("/package.json"))
+                    .filter(|kind| !kind.contains('/'))
+                    .collect();
+                assert!(!node_kinds.is_empty());
+                for kind in &node_kinds {
+                    assert!(
+                        extra.contains(&format!("directory: /templates/{kind}\n")),
+                        "Quickening's own {path} doesn't watch templates/{kind}: {extra}"
+                    );
+                }
+                assert_eq!(
+                    extra.matches("- package-ecosystem: npm\n").count(),
+                    node_kinds.len(),
                     "{extra}"
                 );
-                assert_eq!(extra.matches("- package-ecosystem:").count(), 1, "{extra}");
+                assert_eq!(
+                    extra.matches("- package-ecosystem:").count(),
+                    node_kinds.len(),
+                    "{extra}"
+                );
             } else {
                 assert_eq!(
                     own, files[path],
@@ -1623,6 +1662,58 @@ mod tests {
             keep > ignore,
             "the exception must come after the pattern it overrides"
         );
+    }
+
+    #[test]
+    fn web_projects_are_static_sites_with_checks() {
+        let Ok(Cli::New(options)) = parse(&args(&[
+            "new",
+            "sample",
+            "--kind",
+            "web",
+            "--display-name",
+            "R&D <Lab>",
+        ])) else {
+            panic!("--kind web should parse");
+        };
+        let files = render("web", &test_vars(&options)).unwrap();
+        for path in [
+            "site/index.html",
+            "site/styles.css",
+            "site/main.js",
+            "package.json",
+            "tsconfig.json",
+            ".htmlvalidate.json",
+            "mise.toml",
+            ".github/dependabot.yml",
+        ] {
+            assert!(files.contains_key(path), "missing {path}");
+        }
+        assert!(
+            !files.contains_key("src/index.ts"),
+            "nothing from the typescript kind"
+        );
+        let html = &files["site/index.html"];
+        assert!(
+            html.contains("<title>R&amp;D &lt;Lab&gt;</title>"),
+            "{html}"
+        );
+        assert!(html.contains("<script type=\"module\" src=\"main.js\"></script>"));
+        let package = &files["package.json"];
+        for pin in [
+            "\"html-validate\": \"11.29.0\"",
+            "\"prettier\": \"3.10.2\"",
+            "\"typescript\": \"7.0.2\"",
+        ] {
+            assert!(package.contains(pin), "{package}");
+        }
+        assert!(files["tsconfig.json"].contains("\"checkJs\": true"));
+        assert!(files[".editorconfig"].contains("[*.{html,css}]"));
+        assert!(
+            files["AGENTS.md"].contains("## Web checks")
+                && files["AGENTS.md"].contains("pnpm check")
+        );
+        assert_eq!(escape_html("a&b<c>\"d'"), "a&amp;b&lt;c&gt;&quot;d&#39;");
     }
 
     #[test]

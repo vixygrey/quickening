@@ -1,0 +1,3 @@
+# HTML and CSS
+[*.{html,css}]
+indent_size = 2
