@@ -663,15 +663,24 @@ fn create(options: &Options) -> Result<(), Error> {
     Ok(())
 }
 
+/// What `quickening --version` prints.
+fn version_line() -> String {
+    format!("quickening {}", env!("CARGO_PKG_VERSION"))
+}
+
+/// What `quickening kinds` prints: one line per kind, `base` first, with its summary.
+fn kinds_listing() -> String {
+    KINDS
+        .iter()
+        .map(|(kind, summary)| format!("{kind:<12}{summary}\n"))
+        .collect()
+}
+
 fn run(args: &[String]) -> Result<(), Error> {
     match parse(args)? {
         Cli::Help => print!("{USAGE}"),
-        Cli::Version => println!("quickening {}", env!("CARGO_PKG_VERSION")),
-        Cli::Kinds => {
-            for (kind, summary) in KINDS {
-                println!("{kind:<12}{summary}");
-            }
-        }
+        Cli::Version => println!("{}", version_line()),
+        Cli::Kinds => print!("{}", kinds_listing()),
         Cli::New(options) => create(&options)?,
     }
     Ok(())
@@ -1332,6 +1341,53 @@ mod tests {
 
         let files = render("rust", &test_vars(&options("rust"))).unwrap();
         assert!(files[".gitignore"].contains("tmp/\n\n# Rust / Cargo\n"));
+    }
+
+    #[test]
+    fn version_and_kinds_print_what_they_should() {
+        for flag in ["--version", "-V"] {
+            assert_eq!(parse(&args(&[flag])).ok(), Some(Cli::Version), "{flag}");
+        }
+        assert_eq!(
+            version_line(),
+            format!("quickening {}", env!("CARGO_PKG_VERSION"))
+        );
+
+        let listing = kinds_listing();
+        let lines: Vec<&str> = listing.lines().collect();
+        assert_eq!(lines.len(), KINDS.len());
+        assert!(lines[0].starts_with("base "), "{listing}");
+        for ((kind, summary), line) in KINDS.iter().zip(&lines) {
+            assert_eq!(*line, format!("{kind:<12}{summary}"));
+        }
+    }
+
+    #[test]
+    fn into_puts_the_project_where_asked() {
+        let root = std::env::temp_dir().join(format!("quickening-into-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let into = root.to_str().unwrap();
+
+        // An empty directory that already exists is fine.
+        let Ok(Cli::New(options)) = parse(&args(&["new", "sample", "--into", into, "--no-vcs"]))
+        else {
+            panic!("--into should parse");
+        };
+        create(&options).unwrap();
+        assert!(root.join("AGENTS.md").is_file() && root.join(".gitattributes").is_file());
+        assert!(
+            !Path::new("sample").exists(),
+            "nothing is written under the project name"
+        );
+
+        // A second run refuses the now non-empty directory and names it.
+        let error = create(&options).unwrap_err();
+        assert!(
+            matches!(&error, Error::NotEmpty(path) if path == &root),
+            "{error:?}"
+        );
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
