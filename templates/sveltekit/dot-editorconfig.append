@@ -1,0 +1,3 @@
+# Svelte and HTML
+[*.{svelte,html,css}]
+indent_size = 2
