@@ -1,2 +1,3 @@
       - run: pnpm typecheck
+      - run: pnpm lint
       - run: pnpm test

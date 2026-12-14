@@ -33,11 +33,11 @@ Each kind adds its own files:
 | Kind | Adds |
 | --- | --- |
 | `base` | Nothing: the shared files only |
-| `astro` | An Astro 7 site built to static files, Astro's default: `astro.config.mjs`, one page, and a library module with a Vitest test, checked by `astro check`, Vitest, and `astro build`, with the same `mise.toml` and Dependabot configuration as `typescript` |
+| `astro` | An Astro 7 site built to static files, Astro's default: `astro.config.mjs`, one page, and a library module with a Vitest test, checked by `astro check`, Prettier, ESLint, Vitest, and `astro build`, with the same `mise.toml` and Dependabot configuration as `typescript` |
 | `rust` | `Cargo.toml`, `Cargo.lock` (written by Cargo, offline), `src/main.rs`, `rust-toolchain.toml` pinned to the Rust release Quickening itself pins, and a Dependabot configuration that keeps it and the crates current, plus Rust checks in `AGENTS.md` |
-| `sveltekit` | A SvelteKit 3 site built to static files with `adapter-static`: `vite.config.ts`, one prerendered page, and a library module with a Vitest test, checked by `svelte-check`, Vitest, and `vite build`, with the same `mise.toml` and Dependabot configuration as `typescript` |
-| `typescript` | `package.json` with exact `typescript` and `@types/node` versions, a strict `tsconfig.json` that also suits Node's type stripping, `src/index.ts`, a `mise.toml` for Node and pnpm, and a Dependabot configuration for pnpm's lockfile, plus pnpm checks in `AGENTS.md` |
-| `web` | A no-build static site in `site/` (`index.html`, `styles.css`, and `main.js`, loaded as a module), checked by Prettier, html-validate, and TypeScript through JSDoc, with the same `mise.toml` and Dependabot configuration as `typescript` |
+| `sveltekit` | A SvelteKit 3 site built to static files with `adapter-static`: `vite.config.ts`, one prerendered page, and a library module with a Vitest test, checked by `svelte-check`, Prettier, ESLint, Vitest, and `vite build`, with the same `mise.toml` and Dependabot configuration as `typescript` |
+| `typescript` | `package.json` with exact versions (TypeScript 6, `@types/node`, ESLint, typescript-eslint, Prettier), a strict `tsconfig.json` that also suits Node's type stripping, `eslint.config.js` with strict type-checked rules, `src/index.ts`, a `mise.toml` for Node and pnpm, and a Dependabot configuration for pnpm's lockfile, plus checks in `AGENTS.md`: typecheck, lint (Prettier and ESLint), and test |
+| `web` | A no-build static site in `site/` (`index.html`, `styles.css`, and `main.js`, loaded as a module), checked by Prettier, html-validate, stylelint, ESLint, and TypeScript through JSDoc, with the same `mise.toml` and Dependabot configuration as `typescript` |
 
 ## Usage
 

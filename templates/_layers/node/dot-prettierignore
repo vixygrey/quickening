@@ -1,0 +1,10 @@
+# Generated files, and files other tools own.
+pnpm-lock.yaml
+dist/
+build/
+coverage/
+.svelte-kit/
+.astro/
+# Documents follow the estate's writing rules, such as one sentence per line,
+# not Prettier's.
+*.md

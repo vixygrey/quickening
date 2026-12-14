@@ -1,3 +1,4 @@
       - run: pnpm check
+      - run: pnpm lint
       - run: pnpm test
       - run: pnpm build

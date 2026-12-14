@@ -1284,11 +1284,13 @@ mod tests {
                 ".github/workflows/ci.yml",
                 ".gitignore",
                 ".pre-commit-config.yaml",
+                ".prettierignore",
                 "AGENTS.md",
                 "README.md",
                 "docs/decisions/0000-template.md",
                 "docs/decisions/0001-record-decisions.md",
                 "docs/decisions/README.md",
+                "eslint.config.js",
                 "mise.toml",
                 "package.json",
                 "src/index.ts",
@@ -1721,7 +1723,13 @@ mod tests {
     fn typescript_projects_use_pnpm_mise_and_pinned_tools() {
         let files = render("typescript", &test_vars(&options("typescript"))).unwrap();
         let package = &files["package.json"];
-        for pin in ["\"@types/node\": \"26.6.12\"", "\"typescript\": \"7.0.2\""] {
+        for pin in [
+            "\"@types/node\": \"26.6.12\"",
+            "\"typescript\": \"6.0.3\"",
+            "\"eslint\": \"10.17.0\"",
+            "\"typescript-eslint\": \"8.75.0\"",
+            "\"prettier\": \"3.10.2\"",
+        ] {
             assert!(package.contains(pin), "{package}");
         }
         assert!(
