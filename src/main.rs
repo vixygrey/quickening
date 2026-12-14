@@ -883,6 +883,37 @@ mod tests {
     }
 
     #[test]
+    fn every_generated_markdown_file_passes_the_first_line_heading_rule() {
+        // markdownlint and rumdl both turn MD041 on by default, so a room that lints its
+        // Markdown fails on a file whose first content isn't a level 1 heading (#59).
+        // Both skip HTML comments and blank lines before it, as this does. A file that
+        // can't start with a heading turns the rule off in one of those comments.
+        for (kind, _) in KINDS {
+            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let markdown: Vec<_> = files.iter().filter(|(p, _)| p.ends_with(".md")).collect();
+            assert!(!markdown.is_empty(), "{kind}: no Markdown files");
+            for (path, text) in markdown {
+                let mut rest = text.trim_start();
+                let mut disabled = false;
+                while let Some(comment) = rest.strip_prefix("<!--") {
+                    let (inside, after) = comment
+                        .split_once("-->")
+                        .unwrap_or_else(|| panic!("{kind}: {path} has an unclosed comment"));
+                    let mut words = inside.split_whitespace();
+                    disabled |= words.next() == Some("markdownlint-disable")
+                        && words.any(|rule| rule == "MD041");
+                    rest = after.trim_start();
+                }
+                let first = rest.lines().next().unwrap_or_default();
+                assert!(
+                    disabled || first.starts_with("# "),
+                    "{kind}: {path} starts with {first:?}, not a level 1 heading"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn base_has_the_shared_files() {
         let vars = test_vars(&options("base"));
         let files = render("base", &vars).unwrap();
