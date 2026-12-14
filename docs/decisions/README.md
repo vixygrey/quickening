@@ -11,9 +11,10 @@ To add one, copy [0000-template.md](0000-template.md) to the next number and add
 | [0002](0002-template-layout.md) | Templates are embedded files layered by kind, with no template engine or dependencies | Superseded by [0005](0005-template-layout.md) |
 | [0003](0003-theme-rules-in-master-guide.md) | The estate's theme rules live in the master guide, and rooms link to them | Accepted |
 | [0004](0004-issue-and-pull-request-templates.md) | Every room files issues as a Grievance, Petition, or Writ, and shares one pull request template | Accepted |
-| [0005](0005-template-layout.md) | Templates are embedded files layered by kind, with kinds read from their folders and an escape for `{{` | Accepted |
+| [0005](0005-template-layout.md) | Templates are embedded files layered by kind, with kinds read from their folders and an escape for `{{` | Accepted, amended by [0011](0011-shared-layers.md) |
 | [0006](0006-rust-toolchain-pin.md) | New Rust projects start on Quickening's pinned Rust release, and Dependabot keeps every pin current | Accepted, amended by [0007](0007-rust-lockfile.md) |
 | [0007](0007-rust-lockfile.md) | A new Rust project gets its Cargo.lock from Cargo, offline and without installing Rust | Accepted |
 | [0008](0008-jj-by-default.md) | Every room uses jj by default, colocated with git, and asks before every gh command | Accepted |
 | [0009](0009-lf-line-endings.md) | Every room stores text with LF line endings, through .gitattributes and jj's EOL setting | Accepted |
 | [0010](0010-typescript-toolchain.md) | TypeScript projects use pnpm, take Node and pnpm from mise, and pin their compiler exactly | Accepted |
+| [0011](0011-shared-layers.md) | Kinds build on shared layers that live in templates/_layers/ | Accepted |

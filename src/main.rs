@@ -13,6 +13,8 @@ mod layout;
 // `RUST_TOOLCHAIN` and `RUST_VERSION`: the Rust release Quickening pins, such as `1.100.1`,
 // and its major and minor, such as `1.100`; a new Rust project starts on them (ADR-0006).
 // `KINDS`: every kind, from the folders in `templates/`, as (name, summary), `base` first.
+// `KIND_LAYERS`: each kind's template folders in the order they are layered, such as
+// `["base", "_layers/node", "typescript"]` (ADR-0011).
 // `TEMPLATES`: every template file, as (path under `templates/`, contents).
 include!(concat!(env!("OUT_DIR"), "/templates.rs"));
 
@@ -343,18 +345,18 @@ fn output_path(template: &str) -> String {
         .join("/")
 }
 
-/// Renders every file for a kind: base first, then the kind's own layer on top (ADR-0005).
+/// Renders every file for a kind: `base` first, then the shared layers the kind names, then
+/// the kind's own layer on top (ADR-0005, ADR-0011).
 ///
 /// Within a layer, `_fragments/<key>.md` fills `{{fragment:<key>}}`, a file ending in
 /// `.append` is added to the end of the same file from an earlier layer, and any other
 /// file is written as is (replacing an earlier layer's file of the same path).
 /// Markers are then filled by [`fill`].
 fn render(kind: &str, vars: &BTreeMap<&str, String>) -> Result<BTreeMap<String, String>, Error> {
-    let layers: Vec<&str> = if kind == "base" {
-        vec!["base"]
-    } else {
-        vec!["base", kind]
-    };
+    let layers = KIND_LAYERS
+        .iter()
+        .find(|(name, _)| *name == kind)
+        .map_or(&[][..], |(_, layers)| *layers);
 
     let mut files: BTreeMap<String, String> = BTreeMap::new();
     let mut fragments: BTreeMap<String, String> = BTreeMap::new();
@@ -1082,9 +1084,17 @@ mod tests {
     fn kinds_come_from_the_template_folders() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("templates");
         let on_disk = layout::kinds(&root).unwrap();
-        let built: Vec<(String, String)> = KINDS
+        let built: Vec<layout::Kind> = KINDS
             .iter()
-            .map(|(kind, summary)| (kind.to_string(), summary.to_string()))
+            .zip(KIND_LAYERS)
+            .map(|((kind, summary), (layered, layers))| {
+                assert_eq!(kind, layered);
+                layout::Kind {
+                    name: kind.to_string(),
+                    summary: summary.to_string(),
+                    layers: layers.iter().map(|layer| layer.to_string()).collect(),
+                }
+            })
             .collect();
         assert_eq!(built, on_disk);
         assert_eq!(KINDS[0].0, "base");
@@ -1096,15 +1106,61 @@ mod tests {
                 let relative = file.strip_prefix(&root).unwrap().to_str().unwrap();
                 relative.replace('\\', "/")
             })
-            .filter(|path| !path.ends_with(&format!("/{}", layout::KIND_FILE)))
+            .filter(|path| {
+                !path.ends_with(&format!("/{}", layout::KIND_FILE))
+                    && !path.ends_with(&format!("/{}", layout::LAYERS_FILE))
+            })
             .collect();
         let embedded: Vec<&str> = TEMPLATES.iter().map(|(path, _)| *path).collect();
         assert_eq!(
-            embedded,
-            on_disk,
-            "every template except {} is embedded",
-            layout::KIND_FILE
+            embedded, on_disk,
+            "every template except _kind.md and _layers.md is embedded"
         );
+    }
+
+    #[test]
+    fn kinds_are_built_from_their_shared_layers() {
+        let layers = |kind: &str| {
+            KIND_LAYERS
+                .iter()
+                .find(|(name, _)| *name == kind)
+                .map(|(_, layers)| layers.to_vec())
+                .unwrap()
+        };
+        assert_eq!(layers("base"), ["base"]);
+        assert_eq!(layers("rust"), ["base", "rust"]);
+        assert_eq!(layers("typescript"), ["base", "_layers/node", "typescript"]);
+
+        // The node layer's files reach a TypeScript project, with nothing of its own left out.
+        let files = render("typescript", &test_vars(&options("typescript"))).unwrap();
+        let names: Vec<&str> = files.keys().map(String::as_str).collect();
+        assert_eq!(
+            names,
+            [
+                ".assets/BRAND.md",
+                ".editorconfig",
+                ".gitattributes",
+                ".github/ISSUE_TEMPLATE/config.yml",
+                ".github/ISSUE_TEMPLATE/grievance.yml",
+                ".github/ISSUE_TEMPLATE/petition.yml",
+                ".github/ISSUE_TEMPLATE/writ.yml",
+                ".github/dependabot.yml",
+                ".github/pull_request_template.md",
+                ".gitignore",
+                "AGENTS.md",
+                "README.md",
+                "docs/decisions/0000-template.md",
+                "docs/decisions/0001-record-decisions.md",
+                "docs/decisions/README.md",
+                "mise.toml",
+                "package.json",
+                "src/index.ts",
+                "tsconfig.json",
+            ]
+        );
+        assert!(files[".editorconfig"].contains("[*.{ts,tsx,mts,cts,js,mjs,cjs}]"));
+        assert!(files[".gitignore"].contains("node_modules/"));
+        assert!(!names.iter().any(|name| name.contains("_layers")));
     }
 
     #[test]
@@ -1128,9 +1184,62 @@ mod tests {
         let names: Vec<String> = layout::kinds(&root)
             .unwrap()
             .into_iter()
-            .map(|k| k.0)
+            .map(|k| k.name)
             .collect();
         assert_eq!(names, ["base", "go", "zig"]);
+
+        // Shared layers: a kind names them in _layers.md, and each must exist.
+        let layer =
+            |name: &str| fs::create_dir_all(root.join(layout::LAYERS_DIR).join(name)).unwrap();
+        reset(&[("base", Some("Base")), ("go", Some("Go"))]);
+        layer("node");
+        layer("web");
+        fs::write(root.join("go").join(layout::LAYERS_FILE), "node web\n").unwrap();
+        let go = layout::kinds(&root)
+            .unwrap()
+            .into_iter()
+            .find(|k| k.name == "go")
+            .unwrap();
+        assert_eq!(go.layers, ["base", "_layers/node", "_layers/web", "go"]);
+
+        for (layers_md, reason) in [
+            ("missing\n", "no _layers/missing/ folder"),
+            ("node node\n", "names `node` twice"),
+            ("\n", "exactly one line"),
+            ("node\nweb\n", "exactly one line"),
+        ] {
+            fs::write(root.join("go").join(layout::LAYERS_FILE), layers_md).unwrap();
+            let error = layout::kinds(&root).unwrap_err();
+            assert!(error.contains(reason), "{layers_md:?}: {error}");
+        }
+
+        reset(&[("base", Some("Base"))]);
+        layer("node");
+        fs::write(root.join("base").join(layout::LAYERS_FILE), "node\n").unwrap();
+        assert!(
+            layout::kinds(&root)
+                .unwrap_err()
+                .contains("builds on nothing")
+        );
+
+        reset(&[("base", Some("Base"))]);
+        layer("node");
+        fs::write(
+            root.join(layout::LAYERS_DIR)
+                .join("node")
+                .join(layout::KIND_FILE),
+            "x",
+        )
+        .unwrap();
+        assert!(layout::kinds(&root).unwrap_err().contains("is not a kind"));
+
+        reset(&[("base", Some("Base"))]);
+        layer("Node");
+        assert!(
+            layout::kinds(&root)
+                .unwrap_err()
+                .contains("can't be a shared layer")
+        );
 
         for (kinds, reason) in [
             (

@@ -1,6 +1,6 @@
 # ADR-0005: Templates are embedded files layered by kind, with kinds read from their folders and an escape for `{{`
 
-**Status:** Accepted
+**Status:** Accepted, amended by [ADR-0011](0011-shared-layers.md)
 **Date:** 2026-12-13
 **Refs:** [#2](https://github.com/vixygrey/quickening/issues/2), supersedes [ADR-0002](0002-template-layout.md)
 

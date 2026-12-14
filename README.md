@@ -65,7 +65,7 @@ cargo build --release
 ```
 
 Quickening has no dependencies, so it builds with no network access.
-How the templates work is in [ADR-0005](docs/decisions/0005-template-layout.md).
+How the templates work is in [ADR-0005](docs/decisions/0005-template-layout.md), and how kinds share files is in [ADR-0011](docs/decisions/0011-shared-layers.md).
 
 ## Part of the estate
 
