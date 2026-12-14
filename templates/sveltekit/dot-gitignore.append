@@ -1,0 +1,3 @@
+# SvelteKit
+.svelte-kit/
+build/

@@ -452,8 +452,9 @@ fn derived_display_name(name: &str) -> String {
         .unwrap_or_default()
 }
 
-/// `text` with the five characters HTML treats specially written as entities, so it can be
-/// placed in element content or a quoted attribute.
+/// `text` with the characters HTML treats specially written as entities, so it can be placed
+/// in element content or a quoted attribute. `{` and `}` are written as entities too, because
+/// Svelte and Astro templates read them as the start and end of an expression.
 fn escape_html(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -463,6 +464,8 @@ fn escape_html(text: &str) -> String {
             '>' => out.push_str("&gt;"),
             '"' => out.push_str("&quot;"),
             '\'' => out.push_str("&#39;"),
+            '{' => out.push_str("&#123;"),
+            '}' => out.push_str("&#125;"),
             other => out.push(other),
         }
     }
@@ -1713,7 +1716,66 @@ mod tests {
             files["AGENTS.md"].contains("## Web checks")
                 && files["AGENTS.md"].contains("pnpm check")
         );
-        assert_eq!(escape_html("a&b<c>\"d'"), "a&amp;b&lt;c&gt;&quot;d&#39;");
+        assert_eq!(
+            escape_html("a&b<c>\"d'{e}"),
+            "a&amp;b&lt;c&gt;&quot;d&#39;&#123;e&#125;"
+        );
+    }
+
+    #[test]
+    fn sveltekit_projects_build_a_static_site() {
+        let Ok(Cli::New(options)) = parse(&args(&[
+            "new",
+            "sample",
+            "--kind",
+            "sveltekit",
+            "--display-name",
+            "R&D {Lab}",
+        ])) else {
+            panic!("--kind sveltekit should parse");
+        };
+        let files = render("sveltekit", &test_vars(&options)).unwrap();
+        for path in [
+            "package.json",
+            "vite.config.ts",
+            "tsconfig.json",
+            "src/app.html",
+            "src/app.d.ts",
+            "src/routes/+layout.ts",
+            "src/routes/+page.svelte",
+            "src/lib/greeting.ts",
+            "src/lib/greeting.test.ts",
+            "mise.toml",
+            ".github/dependabot.yml",
+        ] {
+            assert!(files.contains_key(path), "missing {path}");
+        }
+        assert!(
+            !files.contains_key("svelte.config.js"),
+            "SvelteKit 3 reads vite.config.ts"
+        );
+        assert!(
+            !files.contains_key("src/index.ts"),
+            "nothing from the typescript kind"
+        );
+        assert!(files["vite.config.ts"].contains("adapter: adapter()"));
+        assert!(files["tsconfig.json"].contains("\"extends\": \"$app/tsconfig\""));
+        assert!(files["src/routes/+layout.ts"].contains("export const prerender = true;"));
+        let page = &files["src/routes/+page.svelte"];
+        assert!(page.contains("<h1>R&amp;D &#123;Lab&#125;</h1>"), "{page}");
+        assert!(page.contains("from \"#lib/greeting.ts\""));
+        let package = &files["package.json"];
+        for pin in [
+            "\"@sveltejs/kit\": \"3.5.2\"",
+            "\"@sveltejs/adapter-static\": \"4.0.1\"",
+            "\"svelte\": \"5.61.0\"",
+            "\"typescript\": \"6.0.3\"",
+            "\"#lib/*\": \"./src/lib/*\"",
+        ] {
+            assert!(package.contains(pin), "{package}");
+        }
+        assert!(files[".gitignore"].contains(".svelte-kit/\nbuild/\n"));
+        assert!(files["AGENTS.md"].contains("## SvelteKit checks"));
     }
 
     #[test]

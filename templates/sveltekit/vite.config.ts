@@ -1,0 +1,15 @@
+import adapter from "@sveltejs/adapter-static";
+import { sveltekit } from "@sveltejs/kit/vite";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [
+    sveltekit({
+      // Builds every page to a static file in build/, for any static host.
+      adapter: adapter(),
+    }),
+  ],
+  test: {
+    include: ["src/**/*.test.ts"],
+  },
+});
