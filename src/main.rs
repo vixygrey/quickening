@@ -1773,6 +1773,7 @@ mod tests {
             "package.json",
             "tsconfig.json",
             ".htmlvalidate.json",
+            ".stylelintrc.json",
             "mise.toml",
             ".github/dependabot.yml",
         ] {
@@ -1792,6 +1793,8 @@ mod tests {
         for pin in [
             "\"html-validate\": \"11.29.0\"",
             "\"prettier\": \"3.10.2\"",
+            "\"stylelint\": \"18.2.0\"",
+            "\"stylelint-config-standard\": \"41.1.0\"",
             "\"typescript\": \"7.0.2\"",
         ] {
             assert!(package.contains(pin), "{package}");
@@ -2067,6 +2070,14 @@ mod tests {
             full.to_string()
                 .contains("Could not print to standard output")
         );
+    }
+
+    #[test]
+    fn web_checks_run_stylelint_on_the_css() {
+        let files = render("web", &test_vars(&options("web"))).unwrap();
+        assert!(files["package.json"].contains("stylelint \\\"site/**/*.css\\\""));
+        assert!(files[".stylelintrc.json"].contains("stylelint-config-standard"));
+        assert!(files["AGENTS.md"].contains("the CSS with stylelint"));
     }
 
     #[test]
