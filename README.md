@@ -21,6 +21,7 @@ Quickening the tool scaffolds a new project with the conventions every room on t
 | --- | --- |
 | `AGENTS.md` | General guidance for AI coding agents: writing style, a link to the estate's theme rules, "do it right the first time", jj by default with git as the fallback, issue-first trunk-based work, approval for every `gh` command, atomic Conventional Commits, and the checks to run |
 | `.assets/BRAND.md` | A starter brand guide: name, room, glyph, hook, motif, and asset slots, pointing to the estate's master guide for palette and type |
+| `README.md` | A starter README: the masthead slot, the glyph and name, the hook, the description, and links to AGENTS.md, the decision records, and the brand guide. A glyph or hook left out is left out of the README too |
 | `docs/decisions/` | A decision record index, a template, and ADR-0001 |
 | `.github/` | Issue forms (Grievance for bug reports, Petition for feature requests, Writ for planned work), a private security-report link, and a pull request template |
 | `.gitattributes` | Stores every text file with LF line endings, whatever each person's git settings are; labels `git diff` changes by Markdown heading (and, for Rust, by function); marks images, fonts, and PDFs as binary; and has GitHub collapse lockfiles in pull request diffs |

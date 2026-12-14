@@ -474,6 +474,23 @@ fn variables(options: &Options, date: &str) -> BTreeMap<&'static str, String> {
             .map_or_else(|| UNDECIDED.to_string(), |room| format!("*{room}*")),
     );
     vars.insert("hook", undecided(&options.hook));
+    // The README's title and hook are left out, not marked "to be decided", when not given.
+    vars.insert(
+        "readme_title",
+        match &options.glyph {
+            Some(glyph) => format!("{glyph} {display_name}"),
+            None => display_name.clone(),
+        },
+    );
+    vars.insert(
+        "readme_hook",
+        match &options.hook {
+            Some(hook) => format!("**{hook}**"),
+            None => "<!-- The hook, a short gothic line, goes here once it is decided \
+                     (see .assets/BRAND.md). -->"
+                .to_string(),
+        },
+    );
     vars.insert(
         "description",
         options.description.clone().unwrap_or_else(|| {
@@ -633,10 +650,18 @@ fn create(options: &Options) -> Result<(), Error> {
         .iter()
         .any(|v| v.is_none())
     {
-        notes.push("Fill in the parts marked \"to be decided\" in .assets/BRAND.md.".into());
+        notes.push(
+            "Fill in the parts marked \"to be decided\" in .assets/BRAND.md, \
+             and add the glyph and hook to README.md's title."
+                .into(),
+        );
     }
     if options.description.is_none() {
-        notes.push("Describe the project in AGENTS.md under \"What this project is\".".into());
+        notes.push(
+            "Describe the project in AGENTS.md under \"What this project is\", \
+             and in README.md under its title."
+                .into(),
+        );
     }
 
     println!(
@@ -753,6 +778,7 @@ mod tests {
             ".gitignore",
             ".editorconfig",
             ".gitattributes",
+            "README.md",
             ".github/ISSUE_TEMPLATE/grievance.yml",
             ".github/ISSUE_TEMPLATE/petition.yml",
             ".github/ISSUE_TEMPLATE/writ.yml",
@@ -1388,6 +1414,41 @@ mod tests {
             "{error:?}"
         );
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_readme_leaves_out_what_is_not_decided() {
+        let readme = |list: &[&str]| {
+            let Ok(Cli::New(options)) = parse(&args(list)) else {
+                panic!("{list:?} should parse");
+            };
+            render("base", &test_vars(&options)).unwrap()["README.md"].clone()
+        };
+
+        let full = readme(&[
+            "new",
+            "sample",
+            "--glyph",
+            "🌿",
+            "--hook",
+            "Tend what grows.",
+            "--description",
+            "Sample does a thing.",
+        ]);
+        assert!(
+            full.contains("\n# 🌿 Sample\n\n**Tend what grows.**\n\nSample does a thing.\n"),
+            "{full}"
+        );
+        assert!(full.contains("(.assets/sample-masthead.png)"));
+
+        let bare = readme(&["new", "sample"]);
+        assert!(bare.contains("\n# Sample\n"), "{bare}");
+        assert!(bare.contains("<!-- The hook"), "{bare}");
+        assert!(!bare.contains("to be decided"), "{bare}");
+        assert!(
+            bare.contains("[AGENTS.md](AGENTS.md)")
+                && bare.contains("[docs/decisions/](docs/decisions/)")
+        );
     }
 
     #[test]
