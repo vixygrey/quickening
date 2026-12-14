@@ -6,10 +6,10 @@ Humans should start with the decision records in [docs/decisions/](docs/decision
 ## What this project is
 
 Quickening is a Rust command-line tool that scaffolds new projects for the estate.
-It writes a general AGENTS.md, a starter brand guide, decision records, and editor and git configuration, for language-agnostic, Rust, and TypeScript projects.
+It writes a general AGENTS.md, a starter brand guide, decision records, issue and pull request templates, and editor and git configuration, for every kind in `templates/`: language-agnostic, Rust, and Node projects, including static sites. `quickening kinds` lists them.
 
 **Current status: working, unreleased.**
-`quickening new` scaffolds the `base`, `rust`, and `typescript` kinds, and the tests cover every kind.
+`quickening new` scaffolds every kind in `templates/`, and the tests cover every kind.
 Nothing is published to crates.io or Homebrew yet, and there is no CI.
 
 ## Read before you change anything

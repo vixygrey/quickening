@@ -31,7 +31,8 @@ Usage:
   quickening --help | --version
 
 Options for `new`:
-  --kind <kind>          base, rust, or typescript (default: base)
+  --kind <kind>          {kinds}
+                         (default: base; `quickening kinds` describes each)
   --display-name <text>  The name as written in prose, for example \"VixenTec\"
                          (default: <name> with its first letter capitalized)
   --glyph <glyph>        The project's glyph, for example 🌿
@@ -637,29 +638,10 @@ fn generate_lockfile(root: &Path, repo_pending: bool) -> Result<(), Error> {
     }
 }
 
-fn create(options: &Options) -> Result<(), Error> {
-    let vars = variables(options, &utc_date(std::time::SystemTime::now())?);
+/// The steps left to the user after `quickening new`, in the order to take them.
+fn next_steps(options: &Options, repository: Option<&Repository>) -> Vec<String> {
     let mut notes: Vec<String> = Vec::new();
-    let files = render(&options.kind, &vars)?;
-    let root = options
-        .into
-        .clone()
-        .unwrap_or_else(|| PathBuf::from(&options.name));
-
-    write_files(&root, &files)?;
-    let mut written: Vec<&str> = files.keys().map(String::as_str).collect();
-    if options.kind == "rust" {
-        generate_lockfile(&root, options.vcs)?;
-        written.push("Cargo.lock");
-        written.sort_unstable();
-    }
-    let repository = if options.vcs {
-        Some(init_repository(&root, "jj")?)
-    } else {
-        None
-    };
-
-    if repository == Some(Repository::Git) {
+    if repository == Some(&Repository::Git) {
         notes.push(
             "jj isn't installed, so this is a git repository. To use jj, install it and run \
              `jj git init --colocate` in the project."
@@ -693,6 +675,52 @@ fn create(options: &Options) -> Result<(), Error> {
                 .into(),
         );
     }
+    let owner = &options.owner;
+    let repo = options.repo.as_deref().unwrap_or(&options.name);
+    notes.push(format!(
+        "Create the repository on GitHub, which adds it as the `origin` remote: \
+         `gh repo create {owner}/{repo} --private --source .` (or `--public`)."
+    ));
+    notes.push(
+        "Commit the files and push `main`: with jj, `jj commit -m \"<message>\"`, \
+         `jj bookmark create main -r @-`, and `jj git push --bookmark main`; with git, \
+         commit and `git push -u origin main`."
+            .into(),
+    );
+    notes.push(format!(
+        "Turn on private vulnerability reporting, which the issue forms' security link \
+         needs: `gh api -X PUT repos/{owner}/{repo}/private-vulnerability-reporting`."
+    ));
+    notes.push(
+        "Protect `main` on GitHub (Settings, then Rules): require pull requests and \
+         signed commits."
+            .into(),
+    );
+    notes
+}
+
+fn create(options: &Options) -> Result<(), Error> {
+    let vars = variables(options, &utc_date(std::time::SystemTime::now())?);
+    let files = render(&options.kind, &vars)?;
+    let root = options
+        .into
+        .clone()
+        .unwrap_or_else(|| PathBuf::from(&options.name));
+
+    write_files(&root, &files)?;
+    let mut written: Vec<&str> = files.keys().map(String::as_str).collect();
+    if options.kind == "rust" {
+        generate_lockfile(&root, options.vcs)?;
+        written.push("Cargo.lock");
+        written.sort_unstable();
+    }
+    let repository = if options.vcs {
+        Some(init_repository(&root, "jj")?)
+    } else {
+        None
+    };
+
+    let notes = next_steps(options, repository.as_ref());
 
     println!(
         "Created {} ({}) in {}, {} files.",
@@ -718,6 +746,17 @@ fn create(options: &Options) -> Result<(), Error> {
     Ok(())
 }
 
+/// What `quickening --help` prints, with every kind listed from `KINDS`.
+fn usage() -> String {
+    let kinds: Vec<&str> = KINDS.iter().map(|(kind, _)| *kind).collect();
+    let choices = match kinds.split_last() {
+        Some((last, [])) => (*last).to_string(),
+        Some((last, rest)) => format!("{}, or {last}", rest.join(", ")),
+        None => String::new(),
+    };
+    USAGE.replace("{kinds}", &choices)
+}
+
 /// What `quickening --version` prints.
 fn version_line() -> String {
     format!("quickening {}", env!("CARGO_PKG_VERSION"))
@@ -733,7 +772,7 @@ fn kinds_listing() -> String {
 
 fn run(args: &[String]) -> Result<(), Error> {
     match parse(args)? {
-        Cli::Help => print!("{USAGE}"),
+        Cli::Help => print!("{}", usage()),
         Cli::Version => println!("{}", version_line()),
         Cli::Kinds => print!("{}", kinds_listing()),
         Cli::New(options) => create(&options)?,
@@ -1828,6 +1867,46 @@ mod tests {
         );
         assert!(files[".editorconfig"].contains("[*.{astro,html,css}]"));
         assert!(files["AGENTS.md"].contains("## Astro checks"));
+    }
+
+    #[test]
+    fn help_lists_every_kind() {
+        let text = usage();
+        let line = text
+            .lines()
+            .find(|line| line.trim_start().starts_with("--kind"))
+            .unwrap();
+        for (kind, _) in KINDS {
+            assert!(line.contains(kind), "--kind doesn't list {kind}: {line}");
+        }
+        assert!(line.contains(", or "), "{line}");
+        assert!(!text.contains("{kinds}"));
+    }
+
+    #[test]
+    fn next_steps_end_with_the_github_setup() {
+        let Ok(Cli::New(options)) = parse(&args(&[
+            "new",
+            "sample",
+            "--owner",
+            "someone",
+            "--repo",
+            "sample-site",
+        ])) else {
+            panic!("should parse");
+        };
+        let steps = next_steps(&options, Some(&Repository::Colocated));
+        let github: Vec<&String> = steps.iter().rev().take(4).rev().collect();
+        assert!(github[0].contains("gh repo create someone/sample-site --private --source ."));
+        assert!(
+            github[1].contains("jj git push --bookmark main")
+                && github[1].contains("git push -u origin main")
+        );
+        assert!(github[2].contains("repos/someone/sample-site/private-vulnerability-reporting"));
+        assert!(github[3].contains("signed commits"));
+        assert!(!steps.iter().any(|s| s.contains("jj isn't installed")));
+        let git_only = next_steps(&options, Some(&Repository::Git));
+        assert!(git_only[0].contains("jj isn't installed"));
     }
 
     #[test]
