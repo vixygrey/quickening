@@ -11,7 +11,7 @@ It writes a general AGENTS.md, a starter brand guide, decision records, issue an
 **Current status: working, unreleased.**
 `quickening new` scaffolds every kind in `templates/`, and the tests cover every kind.
 Nothing is published to crates.io or Homebrew yet.
-CI runs the Rust checks below, and generates a project of every kind and runs that kind's checks ([ADR-0012](docs/decisions/0012-ci-workflows.md)).
+CI runs the Rust checks below, and generates a project of every kind and runs that kind's checks ([ADR-0012](docs/decisions/0012-ci-workflows.md)) and lints its Markdown ([ADR-0015](docs/decisions/0015-markdown-lint.md)).
 
 ## Read before you change anything
 
@@ -20,6 +20,7 @@ CI runs the Rust checks below, and generates a project of every kind and runs th
 | Anything | The index in [docs/decisions/](docs/decisions/) |
 | A design choice | The relevant record in [docs/decisions/](docs/decisions/) |
 | Anything under `templates/`, or how files are rendered | [ADR-0005](docs/decisions/0005-template-layout.md), [ADR-0011](docs/decisions/0011-shared-layers.md), and [Template rules](#template-rules) below |
+| Markdown in any template, or `.markdownlint.jsonc` | [ADR-0015](docs/decisions/0015-markdown-lint.md) |
 | Any user-facing text, command output, or wording a model reads | The [Theme rules](#theme-rules) below and [.assets/BRAND.md](.assets/BRAND.md) |
 
 Add a row whenever a decision record governs a specific area of the code.
@@ -189,6 +190,7 @@ Run all three before every pull request; the CI workflow in `.github/workflows/c
 - The templates are the product. A change to a convention that every room shares goes into `templates/base/`, and into the rooms that already exist through their own pull requests.
 - Templates stay general. Nothing project-specific, such as one repository's product rules or workflows, goes into a template.
 - Every template renders with no `{{...}}` marker left over; the tests check every kind. Write `{{{{` for a literal `{{`.
+- Every generated Markdown file passes rumdl with the rules in `base`'s `.markdownlint.jsonc`; the `Markdown` job in `.github/workflows/templates.yml` checks every kind ([ADR-0015](docs/decisions/0015-markdown-lint.md)).
 - A new kind is a folder under `templates/` with a one-line `_kind.md`; no list in the code needs changing.
 - Every kind with checks has a CI workflow that runs exactly the commands its AGENTS.md lists, and `.github/workflows/templates.yml` runs them on a generated project of that kind; a test keeps all three in step. Actions are pinned to full commit SHAs, with the version in a comment, and Dependabot updates them.
 - Files several kinds share go in a shared layer under `templates/_layers/`, which each kind names in its one-line `_layers.md`. The `node` layer holds the pnpm and mise setup every Node kind shares.
