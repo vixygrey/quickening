@@ -1,0 +1,37 @@
+# Lands a pull request on main through Landing (ADR-0020), which pushes its checked head
+# commit as a fast-forward, so the commits keep their hashes and their authors'
+# signatures. Start it by hand from main, in the Actions tab or with
+# `gh workflow run land.yml --ref main -f pull-request=<number>`.
+# Quickening only: every other room calls Landing from Quickening, pinned to a release;
+# Quickening calls its own copy on main.
+name: Land
+
+on:
+  workflow_dispatch:
+    inputs:
+      pull-request:
+        description: Number of the pull request to land
+        required: true
+        type: number
+
+permissions:
+  contents: read
+
+# One landing at a time. A run started while another waits replaces the waiting one,
+# which GitHub shows as cancelled; start that one again once the first has landed.
+concurrency:
+  group: land
+  cancel-in-progress: false
+
+jobs:
+  land:
+    name: Land
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    uses: ./.github/workflows/landing.yml
+    with:
+      pull-request: ${{ inputs.pull-request }}
+    # No secrets are passed: Landing's push job reads LAND_DEPLOY_KEY from this
+    # repository's land environment, and nothing else.

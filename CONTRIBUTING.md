@@ -15,6 +15,8 @@ This page is the short version for people; [AGENTS.md](AGENTS.md) has the full r
 2. Branch from the latest `main` as `<type>/<issue-number>-<short-slug>`, for example `feat/12-config-loader`.
 3. Make atomic [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), each signed and with a `Refs: #N` footer. AGENTS.md gives each step with jj, the default, and with git.
 4. Run the Rust checks AGENTS.md lists, and `rumdl check .` if you change any Markdown, then open a pull request that closes the issue.
+5. Once every required check passes, the maintainer lands it with the `Land` workflow, which pushes your branch's commits to `main` unchanged, with your signatures.
+   GitHub's merge button isn't used, because it can't keep them signed.
 
 The templates are the product: a change under `templates/` follows the template rules in AGENTS.md, and CI generates a project of every kind and runs its checks.
 A change to a design decision starts with a new decision record, never an edit to an accepted one.
