@@ -376,11 +376,7 @@ fn render(kind: &str, vars: &BTreeMap<&str, String>) -> Result<BTreeMap<String, 
             }
         }
         for (target, content) in appends {
-            let file = files.entry(target).or_default();
-            if !file.is_empty() && !file.ends_with("\n\n") {
-                file.push('\n');
-            }
-            file.push_str(content);
+            append(files.entry(target).or_default(), content);
         }
     }
 
@@ -391,6 +387,16 @@ fn render(kind: &str, vars: &BTreeMap<&str, String>) -> Result<BTreeMap<String, 
             Err(marker) => Err(Error::Unfilled { file: path, marker }),
         })
         .collect()
+}
+
+/// Adds `addition` to the end of `file`, separated by exactly one blank line however many
+/// newlines `file` ends with. An empty `file` gets `addition` alone.
+fn append(file: &mut String, addition: &str) {
+    if !file.is_empty() {
+        file.truncate(file.trim_end_matches('\n').len());
+        file.push_str("\n\n");
+    }
+    file.push_str(addition);
 }
 
 /// Fills a template's markers in one pass from left to right.
@@ -1311,6 +1317,21 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn appends_are_separated_by_exactly_one_blank_line() {
+        for earlier in ["a", "a\n", "a\n\n", "a\n\n\n"] {
+            let mut file = earlier.to_string();
+            append(&mut file, "b\n");
+            assert_eq!(file, "a\n\nb\n", "after {earlier:?}");
+        }
+        let mut empty = String::new();
+        append(&mut empty, "b\n");
+        assert_eq!(empty, "b\n");
+
+        let files = render("rust", &test_vars(&options("rust"))).unwrap();
+        assert!(files[".gitignore"].contains("tmp/\n\n# Rust / Cargo\n"));
     }
 
     #[test]
