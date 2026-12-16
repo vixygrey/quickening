@@ -53,8 +53,7 @@ Options for `new`:
                          from the project name (default: <name>)
   --into <dir>           Where to create the project (default: ./<name>)
   --no-vcs               Don't create a repository (alias: --no-git). Otherwise
-                         the project is a colocated jj and git repository, or a
-                         git repository when jj isn't installed
+                         the project is a git repository
 
 `land-check` decides whether a pull request may land on the repository's default
 branch, for the Land workflow, and prints the commit to push (ADR-0020). It reads
@@ -74,7 +73,6 @@ enum Error {
     },
     RepoInit {
         path: PathBuf,
-        command: &'static str,
         detail: String,
     },
     Unfilled {
@@ -120,14 +118,10 @@ impl fmt::Display for Error {
                  Check that the directory is writable, then run the command again.",
                 path.display()
             ),
-            Error::RepoInit {
-                path,
-                command,
-                detail,
-            } => write!(
+            Error::RepoInit { path, detail } => write!(
                 f,
-                "The files were written to {}, but `{command}` failed: {detail}\n\
-                 Run `{command}` there yourself, or pass --no-vcs next time.",
+                "The files were written to {}, but `{INIT_COMMAND}` failed: {detail}\n\
+                 Run `{INIT_COMMAND}` there yourself, or pass --no-vcs next time.",
                 path.display()
             ),
             Error::Unfilled { file, marker } => write!(
@@ -156,7 +150,7 @@ impl fmt::Display for Error {
                     path.display()
                 )?;
                 if *repo_pending {
-                    write!(f, ", followed by {INIT_STEPS}")?;
+                    write!(f, ", followed by `{INIT_COMMAND}`")?;
                 }
                 write!(f, ".")
             }
@@ -614,52 +608,29 @@ fn write_files(root: &Path, files: &BTreeMap<String, String>) -> Result<(), Erro
 }
 
 /// How to create the repository by hand, for errors that leave it to the user.
-const INIT_STEPS: &str = "`jj git init --colocate`, or `git init -b main` if jj isn't installed";
+const INIT_COMMAND: &str = "git init -b main";
 
-/// The kind of repository a new project got (ADR-0008).
-#[derive(Debug, PartialEq)]
-enum Repository {
-    /// jj and git side by side: `.jj/` and `.git/`.
-    Colocated,
-    /// git alone, because jj isn't installed.
-    Git,
-}
-
-/// Creates the project's repository: colocated jj and git when `jj` runs, and git alone
-/// only when jj isn't installed. If jj is installed but fails, that is an error; falling
-/// back to git then would hide the failure.
+/// Creates the project's git repository, on `main` (ADR-0021).
 ///
-/// `jj` is the program to run as jj, so tests can stand in for it.
-fn init_repository(root: &Path, jj: &str) -> Result<Repository, Error> {
-    let run = |program: &str, args: &[&str], command: &'static str| {
-        let failure = |detail: String| Error::RepoInit {
-            path: root.to_path_buf(),
-            command,
-            detail,
-        };
-        match Command::new(program).args(args).current_dir(root).output() {
-            Ok(output) if output.status.success() => Ok(Some(())),
-            Ok(output) => Err(failure(
-                String::from_utf8_lossy(&output.stderr).trim().to_string(),
-            )),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(failure(e.to_string())),
-        }
+/// `git` is the program to run as git, so tests can stand in for it.
+fn init_repository(root: &Path, git: &str) -> Result<(), Error> {
+    let failure = |detail: String| Error::RepoInit {
+        path: root.to_path_buf(),
+        detail,
     };
-    if run(jj, &["git", "init", "--colocate"], "jj git init --colocate")?.is_some() {
-        return Ok(Repository::Colocated);
-    }
-    match run(
-        "git",
-        &["init", "--quiet", "--initial-branch=main"],
-        "git init -b main",
-    )? {
-        Some(()) => Ok(Repository::Git),
-        None => Err(Error::RepoInit {
-            path: root.to_path_buf(),
-            command: "git init -b main",
-            detail: "neither jj nor git is installed or on PATH.".into(),
-        }),
+    match Command::new(git)
+        .args(["init", "--quiet", "--initial-branch=main"])
+        .current_dir(root)
+        .output()
+    {
+        Ok(output) if output.status.success() => Ok(()),
+        Ok(output) => Err(failure(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        )),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Err(failure(
+            "git isn't installed or isn't on PATH. Install it from https://git-scm.com.".into(),
+        )),
+        Err(e) => Err(failure(e.to_string())),
     }
 }
 
@@ -752,19 +723,8 @@ fn has_ci(kind: &str) -> bool {
 
 /// What to do once the project is written. `unpinned` is why `land.yml` couldn't be
 /// pinned, when it couldn't.
-fn next_steps(
-    options: &Options,
-    repository: Option<&Repository>,
-    unpinned: Option<&str>,
-) -> Vec<String> {
+fn next_steps(options: &Options, unpinned: Option<&str>) -> Vec<String> {
     let mut notes: Vec<String> = Vec::new();
-    if repository == Some(&Repository::Git) {
-        notes.push(
-            "jj isn't installed, so this is a git repository. To use jj, install it and run \
-             `jj git init --colocate` in the project."
-                .into(),
-        );
-    }
     let on_node = KIND_LAYERS
         .iter()
         .any(|(kind, layers)| *kind == options.kind && layers.contains(&"_layers/node"));
@@ -809,11 +769,9 @@ fn next_steps(
          `gh repo create {owner}/{repo} --private --source .` (or `--public`)."
     ));
     notes.push(
-        "Commit the files and push `main`: with jj, `jj commit -m \"<message>\"`, \
-         `jj bookmark create main -r @-`, and `jj push --bookmark main`, the estate's \
-         alias that scans for secrets first; with git, install the hooks once with \
-         `pre-commit install --hook-type pre-commit --hook-type pre-push`, then commit and \
-         `git push -u origin main`."
+        "Install the hooks that scan for secrets, once in each clone, with \
+         `pre-commit install --hook-type pre-commit --hook-type pre-push`. Then commit the \
+         files and push `main` with `git push -u origin main`."
             .into(),
     );
     notes.push(format!(
@@ -857,13 +815,7 @@ fn write_output(out: &mut impl Write, text: &str) -> Result<(), Error> {
 
 /// What `quickening new` prints once the project is written: the files, the repository,
 /// and the next steps.
-fn creation_report(
-    options: &Options,
-    root: &Path,
-    written: &[&str],
-    repository: Option<&Repository>,
-    notes: &[String],
-) -> String {
+fn creation_report(options: &Options, root: &Path, written: &[&str], notes: &[String]) -> String {
     let mut out = format!(
         "Created {} ({}) in {}, {} files.\n",
         options.name,
@@ -874,10 +826,8 @@ fn creation_report(
     for file in written {
         out.push_str(&format!("  {file}\n"));
     }
-    match repository {
-        Some(Repository::Colocated) => out.push_str("It is a colocated jj and git repository.\n"),
-        Some(Repository::Git) => out.push_str("It is a git repository.\n"),
-        None => {}
+    if options.vcs {
+        out.push_str("It is a git repository.\n");
     }
     if !notes.is_empty() {
         out.push_str("\nNext:\n");
@@ -909,24 +859,12 @@ fn create(options: &Options) -> Result<String, Error> {
         written.push("Cargo.lock");
         written.sort_unstable();
     }
-    let repository = if options.vcs {
-        Some(init_repository(&root, "jj")?)
-    } else {
-        None
-    };
+    if options.vcs {
+        init_repository(&root, "git")?;
+    }
 
-    let notes = next_steps(
-        options,
-        repository.as_ref(),
-        landing.as_ref().err().map(String::as_str),
-    );
-    Ok(creation_report(
-        options,
-        &root,
-        &written,
-        repository.as_ref(),
-        &notes,
-    ))
+    let notes = next_steps(options, landing.as_ref().err().map(String::as_str));
+    Ok(creation_report(options, &root, &written, &notes))
 }
 
 /// What `quickening --help` prints, with every kind listed from `KINDS`.
@@ -1694,7 +1632,7 @@ mod tests {
         );
         let message = error.to_string();
         assert!(
-            message.contains("rustup toolchain install") && message.contains(INIT_STEPS),
+            message.contains("rustup toolchain install") && message.contains(INIT_COMMAND),
             "{message}"
         );
         fs::remove_dir_all(&root).unwrap();
@@ -1771,33 +1709,29 @@ mod tests {
     }
 
     #[test]
-    fn the_repository_falls_back_to_git_only_when_jj_is_missing() {
+    fn the_repository_is_git_on_main_and_a_missing_or_failing_git_is_an_error() {
         let root = std::env::temp_dir().join(format!("quickening-repo-{}", std::process::id()));
-        let fresh = || {
-            let _ = fs::remove_dir_all(&root);
-            fs::create_dir_all(&root).unwrap();
-        };
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
 
-        fresh();
-        let missing_jj = "quickening-test-no-such-program";
-        assert_eq!(init_repository(&root, missing_jj).unwrap(), Repository::Git);
-        assert!(root.join(".git").is_dir() && !root.join(".jj").exists());
+        // `false` stands in for a git that is installed but fails.
+        for (git, detail) in [
+            ("quickening-test-no-such-program", "git isn't installed"),
+            ("false", "`git init -b main` failed"),
+        ] {
+            let error = init_repository(&root, git).unwrap_err();
+            assert!(matches!(error, Error::RepoInit { .. }), "{error:?}");
+            let message = error.to_string();
+            assert!(
+                message.contains(detail) && message.contains("--no-vcs"),
+                "{message}"
+            );
+            assert!(!root.join(".git").exists());
+        }
 
-        // `false` stands in for a jj that is installed but fails: no fallback to git.
-        fresh();
-        let error = init_repository(&root, "false").unwrap_err();
-        assert!(
-            matches!(
-                error,
-                Error::RepoInit {
-                    command: "jj git init --colocate",
-                    ..
-                }
-            ),
-            "{error:?}"
-        );
-        assert!(!root.join(".git").exists());
-        assert!(error.to_string().contains("--no-vcs"));
+        init_repository(&root, "git").unwrap();
+        let head = fs::read_to_string(root.join(".git/HEAD")).unwrap();
+        assert_eq!(head.trim(), "ref: refs/heads/main");
         fs::remove_dir_all(&root).unwrap();
 
         for flag in ["--no-vcs", "--no-git"] {
@@ -2196,11 +2130,11 @@ mod tests {
         ])) else {
             panic!("should parse");
         };
-        let steps = next_steps(&options, Some(&Repository::Colocated), None);
+        let steps = next_steps(&options, None);
         let github: Vec<&String> = steps.iter().rev().take(5).rev().collect();
         assert!(github[0].contains("gh repo create someone/sample-site --private --source ."));
         assert!(
-            github[1].contains("jj push --bookmark main")
+            github[1].contains("pre-commit install --hook-type pre-commit --hook-type pre-push")
                 && github[1].contains("git push -u origin main")
         );
         assert!(github[2].contains("repos/someone/sample-site/private-vulnerability-reporting"));
@@ -2208,15 +2142,12 @@ mod tests {
         assert!(github[4].contains("signed commits") && github[4].contains("only bypass actor"));
         // `base` has no CI workflow, so there is no `Checks` job to require.
         assert!(!github[4].contains("`Checks`"));
-        assert!(!steps.iter().any(|s| s.contains("jj isn't installed")));
         assert!(!steps.iter().any(|s| s.contains(UNPINNED)));
-        let git_only = next_steps(&options, Some(&Repository::Git), None);
-        assert!(git_only[0].contains("jj isn't installed"));
     }
 
     #[test]
     fn a_kind_with_ci_asks_for_its_checks_to_be_required() {
-        let steps = next_steps(&options("rust"), Some(&Repository::Colocated), None);
+        let steps = next_steps(&options("rust"), None);
         let ruleset = steps.last().unwrap();
         assert!(ruleset.contains("`Checks` job"), "{ruleset}");
         assert!(has_ci("rust") && has_ci("typescript") && !has_ci("base"));
@@ -2224,11 +2155,7 @@ mod tests {
 
     #[test]
     fn an_unpinned_land_workflow_says_how_to_pin_it() {
-        let steps = next_steps(
-            &options("base"),
-            Some(&Repository::Colocated),
-            Some("could not resolve host"),
-        );
+        let steps = next_steps(&options("base"), Some("could not resolve host"));
         let tag = release_tag();
         let note = steps
             .iter()
@@ -2571,9 +2498,24 @@ mod tests {
                 "{kind}"
             );
             assert!(
-                files["AGENTS.md"].contains("Push with `jj push`, never plain `jj git push`."),
+                files["AGENTS.md"]
+                    .contains("pre-commit install --hook-type pre-commit --hook-type pre-push"),
                 "{kind}"
             );
+        }
+    }
+
+    #[test]
+    fn every_kind_uses_git_alone() {
+        // git is the only version control tool (ADR-0021).
+        for (kind, _) in KINDS {
+            for (path, content) in render(kind, &test_vars(&options(kind))).unwrap() {
+                let content = content.to_lowercase();
+                let names_jj = content
+                    .split(|c: char| !c.is_ascii_alphanumeric())
+                    .any(|word| word == "jj" || word == "jujutsu");
+                assert!(!names_jj, "{kind}: {path} mentions Jujutsu");
+            }
         }
     }
 

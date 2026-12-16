@@ -21,13 +21,13 @@ Quickening the tool scaffolds a new project with the conventions every room on t
 
 | File | What it is |
 | --- | --- |
-| `AGENTS.md` | General guidance for AI coding agents: writing style, a link to the estate's theme rules, "do it right the first time", jj by default with git as the fallback, issue-first trunk-based work, approval for every `gh` command outside a short, named list, atomic Conventional Commits, and the checks to run |
+| `AGENTS.md` | General guidance for AI coding agents: writing style, a link to the estate's theme rules, "do it right the first time", git with signed commits, issue-first trunk-based work, approval for every `gh` command outside a short, named list, atomic Conventional Commits, and the checks to run |
 | `.assets/BRAND.md` | A starter brand guide: name, room, glyph, hook, motif, and asset slots, pointing to the estate's master guide for palette and type |
 | `README.md` | A starter README: the masthead slot, the glyph and name, the hook, the description, and links to AGENTS.md, the decision records, and the brand guide. A glyph or hook left out is left out of the README too |
 | `CONTRIBUTING.md` | A short guide for people: the issue forms, private security reports, branching, signed Conventional Commits, and pull requests, pointing to AGENTS.md for the full rules |
 | `docs/decisions/` | A decision record index, a template, and ADR-0001 |
 | `.github/` | Issue forms (Grievance for bug reports, Petition for feature requests, Writ for planned work), a private security-report link, a pull request template, a `Land` workflow that lands pull requests with their commits' signatures intact, calling Quickening's Landing workflow pinned to this release ([ADR-0020](docs/decisions/0020-land-workflow.md)), and, for every kind but `base`, a CI workflow that runs the kind's checks |
-| `.pre-commit-config.yaml` | A gitleaks secret scan, of staged changes before a git commit and of the commits being pushed before a push, which jj users run through the estate's `jj push` alias |
+| `.pre-commit-config.yaml` | A gitleaks secret scan, of staged changes before a git commit and of the commits being pushed before a push, once the hooks are installed in the clone |
 | `.gitattributes` | Stores every text file with LF line endings, whatever each person's git settings are; labels `git diff` changes by Markdown heading (and, for Rust, by function); marks images, fonts, and PDFs as binary; and has GitHub collapse lockfiles in pull request diffs |
 | `.gitignore`, `.editorconfig` | Shared defaults, plus additions for the project's language |
 | `.markdownlint.jsonc` | Markdown lint rules for markdownlint and rumdl: every rule on except line length, since prose is written one sentence per line. Node kinds' `.prettierrc.json` keeps Prettier from adding a trailing comma rumdl can't parse |
@@ -63,7 +63,7 @@ quickening new hedgewitch --kind rust \
 | `--owner` | GitHub owner for links (default `vixygrey`) |
 | `--repo` | GitHub repository name for links, when it differs from the project name (default `<name>`) |
 | `--into` | Target directory (default `./<name>`) |
-| `--no-vcs` | Don't create a repository (`--no-git` also works). Otherwise the project is a colocated jj and git repository, or a git repository when jj isn't installed |
+| `--no-vcs` | Don't create a repository (`--no-git` also works). Otherwise the project is a git repository on `main` |
 
 `quickening kinds` lists the kinds.
 

@@ -13,7 +13,7 @@ This page is the short version for people; [AGENTS.md](AGENTS.md) has the full r
 
 1. Agree on the approach in the issue when the change involves a design choice.
 2. Branch from the latest `main` as `<type>/<issue-number>-<short-slug>`, for example `feat/12-config-loader`.
-3. Make atomic [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), each signed and with a `Refs: #N` footer. AGENTS.md gives each step with jj, the default, and with git.
+3. Make atomic [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), each signed and with a `Refs: #N` footer. AGENTS.md gives the command for each step, and the hooks to install first.
 4. Run the Rust checks AGENTS.md lists, and `rumdl check .` if you change any Markdown, then open a pull request that closes the issue.
 5. Once every required check passes, the maintainer lands it with the `Land` workflow, which pushes your branch's commits to `main` unchanged, with your signatures.
    GitHub's merge button isn't used, because it can't keep them signed.
@@ -27,6 +27,6 @@ Rooms pin Quickening's Landing workflow to a release, and Dependabot proposes ea
 The maintainer releases:
 
 1. Set the new version in `Cargo.toml` and run `cargo check` so `Cargo.lock` follows, in a `chore: release X.Y.Z` commit, and land it.
-2. Tag that commit on `main` with a signed tag, with git, since jj doesn't sign tags: `git fetch`, then `git tag -s vX.Y.Z -m "Quickening X.Y.Z" origin/main`, then `git push origin vX.Y.Z`.
+2. Tag that commit on `main` with a signed tag: `git fetch`, then `git tag -s vX.Y.Z -m "Quickening X.Y.Z" origin/main`, then `git push origin vX.Y.Z`.
 
 `quickening new` pins new rooms to the release whose version it was built with, so build it from the tagged commit.

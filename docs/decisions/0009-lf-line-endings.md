@@ -1,6 +1,6 @@
 # ADR-0009: Every room stores text with LF line endings, through .gitattributes and jj's EOL setting
 
-**Status:** Accepted
+**Status:** Accepted, amended by [ADR-0021](0021-git-alone.md)
 **Date:** 2026-12-13, in UTC
 **Refs:** [#30](https://github.com/vixygrey/quickening/issues/30), [ADR-0008](0008-jj-by-default.md), [malefica-mcp#41](https://github.com/vixygrey/malefica-mcp/issues/41)
 

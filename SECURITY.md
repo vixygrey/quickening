@@ -33,7 +33,7 @@ In scope is anything that breaks the promises Quickening makes about what it doe
 - `land-check` verifying the wrong thing when it reads a pull request through `gh` and `jq`, and so allowing a rule-breaking pull request to land;
 - a crafted `git ls-remote` response that makes a generated project pin the wrong commit in its `land.yml`.
 
-Out of scope: vulnerabilities in `git`, `jj`, `gh`, or `jq` themselves, which go to their own projects; and anything that needs control of your machine or GitHub account already.
+Out of scope: vulnerabilities in `git`, `gh`, or `jq` themselves, which go to their own projects; and anything that needs control of your machine or GitHub account already.
 
 ## Dependencies and scanning
 
