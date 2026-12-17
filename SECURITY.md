@@ -1,6 +1,6 @@
 # Security policy
 
-Quickening is a room on the estate: a small command-line tool that scaffolds new projects and decides whether a pull request may land.
+Quickening is a room on the estate: a small command-line tool that scaffolds new projects.
 
 ## Status and supported versions
 
@@ -29,11 +29,9 @@ If you hear nothing after 7 days, follow up on the advisory.
 In scope is anything that breaks the promises Quickening makes about what it does:
 
 - a project name, option, or `--into` directory that makes Quickening write files outside the target directory it refuses to enter unless empty;
-- generated output that leaks a secret, or leaves credentials in a scaffolded project;
-- `land-check` verifying the wrong thing when it reads a pull request through `gh` and `jq`, and so allowing a rule-breaking pull request to land;
-- a crafted `git ls-remote` response that makes a generated project pin the wrong commit in its `land.yml`.
+- generated output that leaks a secret, or leaves credentials in a scaffolded project.
 
-Out of scope: vulnerabilities in `git`, `gh`, or `jq` themselves, which go to their own projects; and anything that needs control of your machine or GitHub account already.
+Out of scope: vulnerabilities in `git` or `gh` themselves, which go to their own projects; and anything that needs control of your machine or GitHub account already.
 
 ## Dependencies and scanning
 

@@ -7,7 +7,6 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-mod land;
 #[cfg(test)]
 mod layout;
 
@@ -20,11 +19,6 @@ mod layout;
 include!(concat!(env!("OUT_DIR"), "/templates.rs"));
 
 const DEFAULT_OWNER: &str = "vixygrey";
-/// Where Landing, the reusable workflow every room's `land.yml` calls, is published
-/// (ADR-0020).
-const QUICKENING_REMOTE: &str = "https://github.com/vixygrey/quickening";
-/// What `land.yml` names in place of a commit when the release's tag can't be read.
-const UNPINNED: &str = "not-pinned";
 const UNDECIDED: &str = "_to be decided_";
 
 const USAGE: &str = "\
@@ -34,7 +28,6 @@ issue and pull request templates, and editor and git configuration.
 Usage:
   quickening new <name> [options]
   quickening kinds
-  quickening land-check <pull request>
   quickening --help | --version
 
 Options for `new`:
@@ -54,10 +47,6 @@ Options for `new`:
   --into <dir>           Where to create the project (default: ./<name>)
   --no-vcs               Don't create a repository (alias: --no-git). Otherwise
                          the project is a git repository
-
-`land-check` decides whether a pull request may land on the repository's default
-branch, for the Land workflow, and prints the commit to push (ADR-0020). It reads
-GitHub through `gh`, for the repository in GH_REPO or the current directory.
 ";
 
 #[derive(Debug)]
@@ -87,7 +76,6 @@ enum Error {
     ClockBeforeEpoch {
         seconds: u64,
     },
-    Land(land::Error),
 }
 
 impl fmt::Display for Error {
@@ -102,7 +90,6 @@ impl fmt::Display for Error {
                 "Could not print to standard output: {source}.\n\
                  Check where the output is going, then run the command again."
             ),
-            Error::Land(error) => write!(f, "{error}"),
             Error::Usage(message) => {
                 write!(f, "{message}\nRun `quickening --help` to see the usage.")
             }
@@ -163,7 +150,6 @@ enum Cli {
     Help,
     Version,
     Kinds,
-    LandCheck(u64),
     New(Box<Options>),
 }
 
@@ -198,7 +184,6 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
                 ))),
             };
         }
-        "land-check" => return parse_land_check(&args[1..]),
         "new" => {}
         other => return Err(Error::Usage(format!("Unknown command `{other}`."))),
     }
@@ -253,29 +238,6 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
     options.name = name.ok_or_else(|| Error::Usage("`new` needs a project name.".into()))?;
     validate(&options)?;
     Ok(Cli::New(Box::new(options)))
-}
-
-/// The arguments after `land-check`: one pull request number.
-fn parse_land_check(args: &[String]) -> Result<Cli, Error> {
-    match args {
-        [flag] if flag == "-h" || flag == "--help" => Ok(Cli::Help),
-        [number] => number
-            .parse::<u64>()
-            .ok()
-            .filter(|number| *number > 0)
-            .map(Cli::LandCheck)
-            .ok_or_else(|| {
-                Error::Usage(format!(
-                    "`land-check` needs a pull request number, but got `{number}`."
-                ))
-            }),
-        [] => Err(Error::Usage(
-            "`land-check` needs a pull request number.".into(),
-        )),
-        [_, extra, ..] => Err(Error::Usage(format!(
-            "Unexpected extra argument `{extra}`; `land-check` takes one pull request number."
-        ))),
-    }
 }
 
 fn validate(options: &Options) -> Result<(), Error> {
@@ -517,13 +479,8 @@ fn escape_html(text: &str) -> String {
     out
 }
 
-/// The template variables for `options`, written on `date`, with `land.yml` pinned to
-/// `landing_commit`.
-fn variables(
-    options: &Options,
-    date: &str,
-    landing_commit: &str,
-) -> BTreeMap<&'static str, String> {
+/// The template variables for `options`, written on `date`.
+fn variables(options: &Options, date: &str) -> BTreeMap<&'static str, String> {
     let undecided = |value: &Option<String>| value.clone().unwrap_or_else(|| UNDECIDED.to_string());
     let display_name = options
         .display_name
@@ -573,8 +530,6 @@ fn variables(
     vars.insert("display_name_html", escape_html(&display_name));
     vars.insert("display_name", display_name);
     vars.insert("date", date.to_string());
-    vars.insert("landing_commit", landing_commit.to_string());
-    vars.insert("quickening_version", env!("CARGO_PKG_VERSION").to_string());
 
     if options.kind == "rust" {
         vars.insert("rust_toolchain", RUST_TOOLCHAIN.to_string());
@@ -667,48 +622,6 @@ fn generate_lockfile(root: &Path, repo_pending: bool) -> Result<(), Error> {
     }
 }
 
-/// The steps left to the user after `quickening new`, in the order to take them.
-/// The tag of this Quickening's release, which every room's `land.yml` pins (ADR-0020).
-fn release_tag() -> String {
-    format!("v{}", env!("CARGO_PKG_VERSION"))
-}
-
-/// The commit this Quickening's release tag names, read with `git ls-remote`, so
-/// `land.yml` can pin Landing to it (ADR-0020). An error says why it couldn't be read.
-fn landing_commit() -> Result<String, String> {
-    let tag = release_tag();
-    let output = Command::new("git")
-        .args(["ls-remote", QUICKENING_REMOTE])
-        .arg(format!("refs/tags/{tag}"))
-        .arg(format!("refs/tags/{tag}^{{}}"))
-        .output()
-        .map_err(|e| format!("couldn't run git: {e}"))?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
-    }
-    tagged_commit(&String::from_utf8_lossy(&output.stdout), &tag)
-        .ok_or_else(|| format!("{QUICKENING_REMOTE} has no tag {tag}"))
-}
-
-/// The commit `tag` names in `git ls-remote` output: the commit an annotated tag points
-/// to (its `^{}` line), or a lightweight tag's own.
-fn tagged_commit(ls_remote: &str, tag: &str) -> Option<String> {
-    let lines: Vec<(&str, &str)> = ls_remote
-        .lines()
-        .filter_map(|line| line.split_once('\t'))
-        .collect();
-    let find = |name: &str| {
-        lines
-            .iter()
-            .find(|(_, reference)| *reference == name)
-            .map(|(commit, _)| *commit)
-    };
-    find(&format!("refs/tags/{tag}^{{}}"))
-        .or_else(|| find(&format!("refs/tags/{tag}")))
-        .filter(|commit| commit.len() == 40 && commit.chars().all(|c| c.is_ascii_hexdigit()))
-        .map(str::to_string)
-}
-
 /// Whether `kind` writes a CI workflow (ADR-0012).
 fn has_ci(kind: &str) -> bool {
     KIND_LAYERS
@@ -721,9 +634,8 @@ fn has_ci(kind: &str) -> bool {
         })
 }
 
-/// What to do once the project is written. `unpinned` is why `land.yml` couldn't be
-/// pinned, when it couldn't.
-fn next_steps(options: &Options, unpinned: Option<&str>) -> Vec<String> {
+/// The steps left to the user after `quickening new`, in the order to take them.
+fn next_steps(options: &Options) -> Vec<String> {
     let mut notes: Vec<String> = Vec::new();
     let on_node = KIND_LAYERS
         .iter()
@@ -752,16 +664,6 @@ fn next_steps(options: &Options, unpinned: Option<&str>) -> Vec<String> {
                 .into(),
         );
     }
-    if let Some(reason) = unpinned {
-        let tag = release_tag();
-        notes.push(format!(
-            "Pin .github/workflows/land.yml to Quickening {tag}, which couldn't be read \
-             ({reason}): run `git ls-remote {QUICKENING_REMOTE} 'refs/tags/{tag}^{{}}' \
-             refs/tags/{tag}`, and put the commit it prints (the `^{{}}` line's, when \
-             there is one) in place of `{UNPINNED}` in its `uses:` line. Until then GitHub \
-             rejects the workflow when it is started."
-        ));
-    }
     let owner = &options.owner;
     let repo = options.repo.as_deref().unwrap_or(&options.name);
     notes.push(format!(
@@ -778,25 +680,20 @@ fn next_steps(options: &Options, unpinned: Option<&str>) -> Vec<String> {
         "Turn on private vulnerability reporting, which the issue forms' security link \
          needs: `gh api -X PUT repos/{owner}/{repo}/private-vulnerability-reporting`."
     ));
-    notes.push(
-        "Set up landing (ADR-0020 in Quickening): add an environment named `land` \
-         (Settings, then Environments) that allows deployments only from `main`, with you \
-         as its required reviewer. Make a key for it with `ssh-keygen -t ed25519 -N '' -C land \
-         -f land`, add `land.pub` as a deploy key with write access (Settings, then Deploy \
-         keys) and the contents of `land` as the environment's `LAND_DEPLOY_KEY` secret, \
-         then delete both files."
-            .into(),
-    );
+    notes.push(format!(
+        "Let pull requests land only as merge commits, which keep their commits' signatures \
+         (ADR-0022 in Quickening): `gh api -X PATCH repos/{owner}/{repo} \
+         -F allow_merge_commit=true -F allow_squash_merge=false -F allow_rebase_merge=false`."
+    ));
     let requirements = if has_ci(&options.kind) {
-        "pull requests, signed commits, linear history, and the CI workflow's `Checks` job \
-         (GitHub offers a check only after it has run once)"
+        "pull requests, signed commits, and the CI workflow's `Checks` job on a branch that \
+         is up to date with `main` (GitHub offers a check only after it has run once)"
     } else {
-        "pull requests, signed commits, and linear history"
+        "pull requests and signed commits"
     };
     notes.push(format!(
         "Protect `main` with a ruleset (Settings, then Rules) that requires {requirements}, \
-         with the deploy key as its only bypass actor. Land each pull request with `gh workflow run land.yml --ref main -f \
-         pull-request=<number>`, never the merge button, which can't keep commits signed."
+         with no bypass actors. Leave linear history off, because it refuses merge commits."
     ));
     notes
 }
@@ -840,12 +737,7 @@ fn creation_report(options: &Options, root: &Path, written: &[&str], notes: &[St
 
 /// Writes the project and returns what to print about it.
 fn create(options: &Options) -> Result<String, Error> {
-    let landing = landing_commit();
-    let vars = variables(
-        options,
-        &utc_date(std::time::SystemTime::now())?,
-        landing.as_deref().unwrap_or(UNPINNED),
-    );
+    let vars = variables(options, &utc_date(std::time::SystemTime::now())?);
     let files = render(&options.kind, &vars)?;
     let root = options
         .into
@@ -863,7 +755,7 @@ fn create(options: &Options) -> Result<String, Error> {
         init_repository(&root, "git")?;
     }
 
-    let notes = next_steps(options, landing.as_ref().err().map(String::as_str));
+    let notes = next_steps(options);
     Ok(creation_report(options, &root, &written, &notes))
 }
 
@@ -896,7 +788,6 @@ fn run(args: &[String]) -> Result<(), Error> {
         Cli::Help => usage(),
         Cli::Version => format!("{}\n", version_line()),
         Cli::Kinds => kinds_listing(),
-        Cli::LandCheck(number) => format!("{}\n", land::check(number).map_err(Error::Land)?),
         Cli::New(options) => create(&options)?,
     };
     write_output(&mut io::stdout().lock(), &text)
@@ -924,11 +815,8 @@ mod tests {
     use super::*;
 
     /// Variables for tests, with a fixed date so tests never depend on the clock.
-    /// The commit tests pin `land.yml` to.
-    const TEST_LANDING_COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
-
     fn test_vars(options: &Options) -> BTreeMap<&'static str, String> {
-        variables(options, "2026-12-13", TEST_LANDING_COMMIT)
+        variables(options, "2026-12-13")
     }
 
     fn args(list: &[&str]) -> Vec<String> {
@@ -1112,31 +1000,6 @@ mod tests {
                     extra.matches("- package-ecosystem:").count(),
                     node_kinds.len(),
                     "{extra}"
-                );
-            } else if path == ".github/workflows/land.yml" {
-                // Quickening calls its own Landing, on main; every room calls a release.
-                // From `name: Land` on, the two differ only in that line.
-                let body = |text: &str| -> String {
-                    let start = text
-                        .find("name: Land\n")
-                        .unwrap_or_else(|| panic!("{path} has no `name: Land`"));
-                    text[start..]
-                        .lines()
-                        .map(|line| {
-                            if line.trim_start().starts_with("uses: ") {
-                                "    uses: <Landing>"
-                            } else {
-                                line
-                            }
-                        })
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                };
-                assert!(own.contains("    uses: ./.github/workflows/landing.yml\n"));
-                assert_eq!(
-                    body(&own),
-                    body(&files[path]),
-                    "Quickening's own {path} differs from the template"
                 );
             } else {
                 assert_eq!(
@@ -1421,7 +1284,6 @@ mod tests {
                 ".github/dependabot.yml",
                 ".github/pull_request_template.md",
                 ".github/workflows/ci.yml",
-                ".github/workflows/land.yml",
                 ".gitignore",
                 ".markdownlint.jsonc",
                 ".pre-commit-config.yaml",
@@ -1563,7 +1425,7 @@ mod tests {
         );
         assert!(files["Cargo.toml"].contains(&format!("rust-version = \"{RUST_VERSION}\"\n")));
         for (kind, ecosystems) in [
-            ("base", &["github-actions", "pre-commit"][..]),
+            ("base", &["pre-commit"][..]),
             (
                 "rust",
                 &["cargo", "rust-toolchain", "github-actions", "pre-commit"][..],
@@ -1656,31 +1518,6 @@ mod tests {
         assert_eq!(options.hook.as_deref(), Some("--help"));
         assert!(parse(&args(&["kinds", "extra"])).is_err());
         assert_eq!(parse(&args(&["kinds"])).ok(), Some(Cli::Kinds));
-    }
-
-    #[test]
-    fn land_check_takes_one_positive_pull_request_number() {
-        assert_eq!(
-            parse(&args(&["land-check", "108"])).ok(),
-            Some(Cli::LandCheck(108))
-        );
-        for list in [&["land-check", "-h"][..], &["land-check", "--help"]] {
-            assert_eq!(parse(&args(list)).ok(), Some(Cli::Help), "{list:?}");
-        }
-        for list in [
-            &["land-check"][..],
-            &["land-check", "0"],
-            &["land-check", "-1"],
-            &["land-check", "1.5"],
-            &["land-check", "#108"],
-            &["land-check", ""],
-            &["land-check", "108", "109"],
-        ] {
-            assert!(
-                matches!(parse(&args(list)), Err(Error::Usage(_))),
-                "{list:?}"
-            );
-        }
     }
 
     #[test]
@@ -2130,7 +1967,7 @@ mod tests {
         ])) else {
             panic!("should parse");
         };
-        let steps = next_steps(&options, None);
+        let steps = next_steps(&options);
         let github: Vec<&String> = steps.iter().rev().take(5).rev().collect();
         assert!(github[0].contains("gh repo create someone/sample-site --private --source ."));
         assert!(
@@ -2138,104 +1975,127 @@ mod tests {
                 && github[1].contains("git push -u origin main")
         );
         assert!(github[2].contains("repos/someone/sample-site/private-vulnerability-reporting"));
-        assert!(github[3].contains("`land`") && github[3].contains("`LAND_DEPLOY_KEY`"));
-        assert!(github[4].contains("signed commits") && github[4].contains("only bypass actor"));
+        assert!(
+            github[3].contains("repos/someone/sample-site -F allow_merge_commit=true")
+                && github[3].contains("-F allow_squash_merge=false -F allow_rebase_merge=false")
+        );
+        assert!(github[4].contains("signed commits") && github[4].contains("no bypass actors"));
         // `base` has no CI workflow, so there is no `Checks` job to require.
         assert!(!github[4].contains("`Checks`"));
-        assert!(!steps.iter().any(|s| s.contains(UNPINNED)));
     }
 
     #[test]
     fn a_kind_with_ci_asks_for_its_checks_to_be_required() {
-        let steps = next_steps(&options("rust"), None);
+        let steps = next_steps(&options("rust"));
         let ruleset = steps.last().unwrap();
         assert!(ruleset.contains("`Checks` job"), "{ruleset}");
         assert!(has_ci("rust") && has_ci("typescript") && !has_ci("base"));
     }
 
     #[test]
-    fn an_unpinned_land_workflow_says_how_to_pin_it() {
-        let steps = next_steps(&options("base"), Some("could not resolve host"));
-        let tag = release_tag();
-        let note = steps
-            .iter()
-            .find(|s| s.contains(UNPINNED))
-            .expect("a note on pinning land.yml");
-        assert!(note.contains("could not resolve host"), "{note}");
-        assert!(
-            note.contains(&format!(
-                "git ls-remote {QUICKENING_REMOTE} 'refs/tags/{tag}^{{}}'"
-            )),
-            "{note}"
-        );
-    }
-
-    #[test]
-    fn the_release_tag_names_the_commit_it_points_to() {
-        let tag = "v0.2.0";
-        let tagged = "1111111111111111111111111111111111111111";
-        let object = "2222222222222222222222222222222222222222";
-        // An annotated tag: the `^{}` line names the commit, the other the tag object.
-        let annotated = format!("{object}\trefs/tags/v0.2.0\n{tagged}\trefs/tags/v0.2.0^{{}}\n");
-        assert_eq!(tagged_commit(&annotated, tag).as_deref(), Some(tagged));
-        // A lightweight tag names the commit itself.
-        let lightweight = format!("{tagged}\trefs/tags/v0.2.0\n");
-        assert_eq!(tagged_commit(&lightweight, tag).as_deref(), Some(tagged));
-        assert_eq!(tagged_commit("", tag), None);
-        assert_eq!(
-            tagged_commit(&format!("{tagged}\trefs/tags/v0.2.1\n"), tag),
-            None
-        );
-        assert_eq!(tagged_commit("not-a-sha\trefs/tags/v0.2.0\n", tag), None);
-    }
-
-    #[test]
-    fn every_kind_lands_through_a_pinned_landing_workflow() {
-        let version = env!("CARGO_PKG_VERSION");
+    fn every_kind_lands_with_merge_commits() {
         for (kind, _) in KINDS {
             let files = render(kind, &test_vars(&options(kind))).unwrap();
-            let land = &files[".github/workflows/land.yml"];
             assert!(
-                land.contains(&format!(
-                    "    uses: vixygrey/quickening/.github/workflows/landing.yml@{TEST_LANDING_COMMIT} # v{version}\n"
-                )),
-                "{kind}: {land}"
+                !files.contains_key(".github/workflows/land.yml"),
+                "{kind}: GitHub lands pull requests, with no workflow (ADR-0022)"
             );
-            assert!(land.contains("  workflow_dispatch:\n"), "{kind}");
-            assert!(
-                land.contains("pull-request: ${{ fromJSON(inputs.pull-request) }}\n"),
-                "{kind}"
-            );
-            // Landing sees only the secrets passed to it, so the deploy key is passed, and
-            // nothing else (#75).
-            assert!(
-                land.contains(
-                    "    secrets:\n      LAND_DEPLOY_KEY: ${{ secrets.LAND_DEPLOY_KEY }}\n"
-                ),
-                "{kind}: {land}"
-            );
-            assert_eq!(
-                land.matches("secrets.").count(),
-                1,
-                "{kind}: only the deploy key"
-            );
-            assert!(!land.contains("secrets: inherit\n"), "{kind}");
-            // Dependabot moves the pin, so every kind watches the workflows.
-            let dependabot = &files[".github/dependabot.yml"];
-            assert!(
-                dependabot.contains("- package-ecosystem: github-actions\n"),
-                "{kind}: {dependabot}"
-            );
-            // AGENTS.md and CONTRIBUTING.md say how pull requests land.
-            assert!(
-                files["AGENTS.md"].contains("quickening land-check <number>"),
-                "{kind}"
-            );
-            assert!(
-                files["CONTRIBUTING.md"].contains("`Land` workflow"),
-                "{kind}"
-            );
+            for path in ["AGENTS.md", "CONTRIBUTING.md"] {
+                assert!(files[path].contains("merge commit"), "{kind}: {path}");
+                assert!(!files[path].contains("`Land`"), "{kind}: {path}");
+            }
+            assert!(files["AGENTS.md"].contains("git bisect --first-parent"));
         }
+    }
+
+    /// The script of the CI step that refuses merge commits in a pull request.
+    fn merge_commit_check(workflow: &str) -> String {
+        let step = workflow
+            .split("      - name: No merge commits in the pull request\n")
+            .nth(1)
+            .expect("a step that refuses merge commits");
+        assert!(step.starts_with("        if: github.event_name == 'pull_request'\n"));
+        assert!(step.contains("          BASE_REF: ${{ github.event.pull_request.base.ref }}\n"));
+        assert!(step.contains("          HEAD: ${{ github.event.pull_request.head.sha }}\n"));
+        step.split("        run: |\n")
+            .nth(1)
+            .unwrap()
+            .lines()
+            .map_while(|line| line.strip_prefix("          "))
+            .flat_map(|line| [line, "\n"])
+            .collect()
+    }
+
+    #[test]
+    fn every_kinds_ci_refuses_merge_commits_in_a_pull_request() {
+        let root = std::env::temp_dir().join(format!("quickening-merges-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let git = |list: &[&str]| -> String {
+            let output = Command::new("git")
+                .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
+                .args([
+                    "-c",
+                    "commit.gpgsign=false",
+                    "-c",
+                    "core.hooksPath=/dev/null",
+                ])
+                .args(list)
+                .current_dir(&root)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{list:?}: {output:?}");
+            String::from_utf8(output.stdout).unwrap().trim().to_string()
+        };
+        let commit = |message: &str| {
+            git(&["commit", "--quiet", "--allow-empty", "-m", message]);
+        };
+        git(&["init", "--quiet", "--initial-branch=main"]);
+        commit("first");
+        git(&["switch", "--quiet", "-c", "landed"]);
+        commit("landed");
+        git(&["switch", "--quiet", "main"]);
+        // How a pull request lands: main itself has merge commits, which must not count.
+        git(&["merge", "--quiet", "--no-ff", "--no-edit", "landed"]);
+        git(&["update-ref", "refs/remotes/origin/main", "main"]);
+        git(&["switch", "--quiet", "-c", "rebased"]);
+        commit("change");
+        let rebased = git(&["rev-parse", "HEAD"]);
+        // The same change on an older main, kept current by merging main into it.
+        git(&["switch", "--quiet", "-c", "merged", "main~1"]);
+        commit("change");
+        git(&["merge", "--quiet", "--no-ff", "--no-edit", "main"]);
+        let merged = git(&["rev-parse", "HEAD"]);
+
+        let mut checked = 0;
+        for (kind, _) in KINDS {
+            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let Some(workflow) = files.get(".github/workflows/ci.yml") else {
+                continue;
+            };
+            assert!(workflow.contains("          fetch-depth: 0\n"), "{kind}");
+            let script = merge_commit_check(workflow);
+            let run = |head: &str, base: &str| {
+                Command::new("bash")
+                    .args(["-e", "-c", &script])
+                    .env("BASE_REF", base)
+                    .env("HEAD", head)
+                    .current_dir(&root)
+                    .output()
+                    .unwrap()
+            };
+            let clean = run(&rebased, "main");
+            assert!(clean.status.success(), "{kind}: {clean:?}");
+            let refused = run(&merged, "main");
+            assert!(!refused.status.success(), "{kind}: {refused:?}");
+            let said = String::from_utf8(refused.stdout).unwrap();
+            assert!(said.contains(&merged[..7]), "{kind}: {said}");
+            assert!(said.contains("Rebase the branch"), "{kind}: {said}");
+            // A base that can't be read fails the check instead of passing it.
+            assert!(!run(&rebased, "missing").status.success(), "{kind}");
+            checked += 1;
+        }
+        assert!(checked > 0);
+        fs::remove_dir_all(&root).unwrap();
     }
 
     /// The commands a kind's CI workflow runs after setting up its tools, in order.

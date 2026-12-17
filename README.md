@@ -26,7 +26,7 @@ Quickening the tool scaffolds a new project with the conventions every room on t
 | `README.md` | A starter README: the masthead slot, the glyph and name, the hook, the description, and links to AGENTS.md, the decision records, and the brand guide. A glyph or hook left out is left out of the README too |
 | `CONTRIBUTING.md` | A short guide for people: the issue forms, private security reports, branching, signed Conventional Commits, and pull requests, pointing to AGENTS.md for the full rules |
 | `docs/decisions/` | A decision record index, a template, and ADR-0001 |
-| `.github/` | Issue forms (Grievance for bug reports, Petition for feature requests, Writ for planned work), a private security-report link, a pull request template, a `Land` workflow that lands pull requests with their commits' signatures intact, calling Quickening's Landing workflow pinned to this release ([ADR-0020](docs/decisions/0020-land-workflow.md)), and, for every kind but `base`, a CI workflow that runs the kind's checks |
+| `.github/` | Issue forms (Grievance for bug reports, Petition for feature requests, Writ for planned work), a private security-report link, a pull request template, and, for every kind but `base`, a CI workflow that runs the kind's checks and refuses merge commits in a pull request ([ADR-0022](docs/decisions/0022-merge-commits.md)) |
 | `.pre-commit-config.yaml` | A gitleaks secret scan, of staged changes before a git commit and of the commits being pushed before a push, once the hooks are installed in the clone |
 | `.gitattributes` | Stores every text file with LF line endings, whatever each person's git settings are; labels `git diff` changes by Markdown heading (and, for Rust, by function); marks images, fonts, and PDFs as binary; and has GitHub collapse lockfiles in pull request diffs |
 | `.gitignore`, `.editorconfig` | Shared defaults, plus additions for the project's language |
@@ -67,11 +67,7 @@ quickening new hedgewitch --kind rust \
 
 `quickening kinds` lists the kinds.
 
-`quickening land-check <pull request>` decides whether a pull request may land on the repository's default branch, and prints the commit to push.
-It checks every rule on the branch through the GitHub CLI, refuses any rule it can't verify, and says what to do next for each refusal.
-The Land workflow runs it before pushing the commit with a deploy key ([ADR-0020](docs/decisions/0020-land-workflow.md)).
 Quickening refuses to write into a directory that isn't empty, and writes nothing if any template fails to render.
-It reads which commit its release's tag names from GitHub with `git ls-remote`, to pin `land.yml`; without network access it still writes the project, and its report says how to pin `land.yml` by hand.
 
 ## Building
 
