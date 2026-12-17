@@ -1,6 +1,6 @@
 # ADR-0020: Every room lands pull requests with Quickening's Land workflow, so commits reach main with their authors' signatures
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-0022](0022-merge-commits.md)
 **Date:** 2026-12-14, in UTC
 **Refs:** [#71](https://github.com/vixygrey/quickening/issues/71), [ADR-0005](0005-template-layout.md), [ADR-0008](0008-jj-by-default.md), [ADR-0012](0012-ci-workflows.md), [ADR-0013](0013-secret-scanning.md)
 

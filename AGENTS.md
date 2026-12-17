@@ -7,7 +7,6 @@ People should start with the [README](README.md), [CONTRIBUTING.md](CONTRIBUTING
 
 Quickening is a Rust command-line tool that scaffolds new projects for the estate.
 It writes a general AGENTS.md, a starter brand guide, decision records, issue and pull request templates, and editor and git configuration, for every kind in `templates/`: language-agnostic, Rust, and Node projects, including static sites. `quickening kinds` lists them.
-`quickening land-check` decides whether a pull request may land, for the Land workflow every room uses to keep its commits signed ([ADR-0020](docs/decisions/0020-land-workflow.md)).
 
 **Current status: working, unreleased.**
 `quickening new` scaffolds every kind in `templates/`, and the tests cover every kind.
@@ -23,7 +22,7 @@ CI runs the Rust checks below, and generates a project of every kind and runs th
 | Anything under `templates/`, or how files are rendered | [ADR-0005](docs/decisions/0005-template-layout.md), [ADR-0011](docs/decisions/0011-shared-layers.md), and [Template rules](#template-rules) below |
 | Markdown in any template, or `.markdownlint.jsonc` | [ADR-0015](docs/decisions/0015-markdown-lint.md) |
 | Quickening's own Markdown, or `.markdownlintignore` | [ADR-0016](docs/decisions/0016-lint-own-markdown.md) |
-| `src/land.rs`, `.github/workflows/landing.yml`, or how pull requests land | [ADR-0020](docs/decisions/0020-land-workflow.md) |
+| How pull requests land, or the CI step that refuses merge commits | [ADR-0022](docs/decisions/0022-merge-commits.md) |
 | The version control section, or how `quickening new` creates a repository | [ADR-0021](docs/decisions/0021-git-alone.md) |
 | Any user-facing text, command output, or wording a model reads | The [Theme rules](#theme-rules) below and [.assets/BRAND.md](.assets/BRAND.md) |
 
@@ -114,7 +113,7 @@ Never skip them with `--no-verify`.
 - Name branches `<type>/<issue-number>-<short-slug>`, for example `feat/12-config-loader` or `docs/15-install-guide`.
 - Rebase on `main` to stay current; never merge `main` into a branch.
 - Every change lands through a pull request, without squashing, so each atomic commit reaches `main` intact.
-  The `Land` workflow lands it, never GitHub's merge button, as [Pull requests](#pull-requests) describes.
+  It lands as a merge commit of a branch that is up to date with `main`, as [Pull requests](#pull-requests) describes.
 - Every commit is signed with a key on its author's GitHub account.
 - Unfinished capabilities stay unwired from user-facing surfaces (not registered as commands, tools, or config keys) until they are done.
 
@@ -153,22 +152,24 @@ Refs: #<issue>
 - **Types:** `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `revert`, and `sec` for a change made for security, such as a fix for a vulnerability or a hardening.
 - **Scopes:** a package or component, or a document area such as `adr` or `docs`.
 - **Breaking changes:** add `!` after the type or scope, and a `BREAKING CHANGE:` footer describing the migration.
+- **Merge commits** keep GitHub's default message, "Merge pull request #N from <branch>", and are the one exception: changelog tools skip them, so each change is counted once, from its own commits.
 
 ### Pull requests
 
 - **Title:** a Conventional Commit summary.
 - **Body:** `Closes #N`; what changed and why; the decision records affected; how it was verified (tests, lint, manual checks); any follow-up issues opened. The pull request template has a heading for each.
 - **Size:** small enough to review in one sitting.
-- **Land** with the `Land` workflow, which pushes the pull request's head commit to `main` as a fast-forward, so the commits keep their hashes and their authors' signatures:
-  1. Rebase the branch on the current `main`, and wait for every required check to pass on its head commit.
-  2. Start `Land` from `main`, in the Actions tab or with `gh workflow run land.yml --ref main -f pull-request=<number>`.
-  3. Its `check` job runs `quickening land-check <number>`, which refuses the pull request, saying what to do next, unless every rule on `main` holds for it.
-  4. The maintainer approves the `push` job, which pushes the checked commit with the `land` environment's deploy key.
-     GitHub marks the pull request merged and closes its issue.
-- **Why a workflow.** GitHub's "Rebase and merge" rewrites each commit and can't sign the result, and "Squash and merge" signs with GitHub's key and lands one commit in place of the atomic ones.
-  A fast-forward push needs a bypass, and only the deploy key holds one, because a bypass held by an account goes with every credential that acts as it.
-- **The cost.** `land-check` stands in for every rule the deploy key bypasses, so it refuses any rule or setting it can't verify, and a new rule on `main` blocks landing until `land-check` verifies it.
-  Anyone who can approve the `push` job, or add a deploy key, can still put a commit on `main`; both stay with the maintainer.
+- **Land** with GitHub's **Create a merge commit** button, the only merge method the repository allows:
+  1. Rebase the branch on the current `main`, so the merge commit holds the same files CI tested.
+     Never use the **Update branch** button to merge `main` into the branch.
+  2. Wait for every required check to pass on the head commit.
+  3. The maintainer merges it, with GitHub's default message.
+     The branch's commits land unchanged, with their hashes and their authors' signatures, and GitHub signs the merge commit.
+- **Why merge commits.** GitHub's "Rebase and merge" rewrites each commit and can't sign the result, and "Squash and merge" signs with GitHub's key and lands one commit in place of the atomic ones.
+  A merge commit keeps both, with no bypass of the rules on `main`, so GitHub enforces every one of them.
+- **The cost.** History on `main` isn't linear.
+  Use `git log --first-parent` to see one line for each pull request, and `git bisect --first-parent` to find the pull request that broke something before the commit.
+  The rules on `main` can't refuse merge commits, so the `Checks` job refuses a pull request that contains one.
 
 ### GitHub CLI
 
@@ -189,7 +190,6 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
-The tests run `land-check`'s jq filters with `jq`, so install it to run them.
 Run all three before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.
 The `Markdown` job in `.github/workflows/templates.yml` also lints Quickening's own Markdown with `rumdl check .` ([ADR-0016](docs/decisions/0016-lint-own-markdown.md)); run it too if you change any, with the rumdl release that job names.
 
@@ -207,7 +207,7 @@ The `Markdown` job in `.github/workflows/templates.yml` also lints Quickening's 
 - Every generated Markdown file passes rumdl with the rules in `base`'s `.markdownlint.jsonc`; the `Markdown` job in `.github/workflows/templates.yml` checks every kind ([ADR-0015](docs/decisions/0015-markdown-lint.md)).
 - A new kind is a folder under `templates/` with a one-line `_kind.md`; no list in the code needs changing.
 - Every kind with checks has a CI workflow that runs exactly the commands its AGENTS.md lists, and `.github/workflows/templates.yml` runs them on a generated project of that kind; a test keeps all three in step. Actions are pinned to full commit SHAs, with the version in a comment, and Dependabot updates them.
-- Every kind's `land.yml` calls Quickening's Landing workflow pinned to the release's commit, and Quickening's own `land.yml` is the same file calling Landing on `main`; a test keeps them in step ([ADR-0020](docs/decisions/0020-land-workflow.md)).
+- Every kind's CI workflow refuses a pull request that contains a merge commit; a test runs that step's script against a real repository ([ADR-0022](docs/decisions/0022-merge-commits.md)).
 - Files several kinds share go in a shared layer under `templates/_layers/`, which each kind names in its one-line `_layers.md`. The `node` layer holds the pnpm and mise setup every Node kind shares.
 - A version set by hand in a template is at least 7 days old, the same cooldown Dependabot waits. The `node` layer's `pnpm-workspace.yaml` makes pnpm refuse anything younger, so a too-young pin fails `templates.yml` ([ADR-0019](docs/decisions/0019-minimum-release-age.md)).
 - Quickening has no dependencies, so it builds from a fresh checkout with no network. Adding one needs a decision record.
