@@ -2,7 +2,7 @@
 
 {{display_name}} is a room in **the estate**, the shared visual theme across [{{owner}}](https://github.com/{{owner}})'s repositories.
 Each project has its own glyph, room, and motif.
-All of them share one palette, one type system, and one voice, set in the estate's [master guide](https://github.com/{{owner}}/{{owner}}/blob/main/.assets/BRAND.md).
+All of them share one palette, one type system, and one voice, set in the estate's [master guide](https://github.com/vixygrey/muniment/blob/main/.assets/BRAND.md).
 
 ## Identity
 
@@ -34,4 +34,4 @@ Don't copy them here, so they can't drift.
 
 - The GitHub description starts with the glyph above, then the hook, a short gothic line, then a plain sentence saying what {{display_name}} actually is.
 - Keep it dry and witty rather than edgy.
-- Never let the theme hide technical facts, and follow the master guide's [Theme rules](https://github.com/{{owner}}/{{owner}}/blob/main/.assets/BRAND.md#theme-rules).
+- Never let the theme hide technical facts, and follow the master guide's [Theme rules](https://github.com/vixygrey/muniment/blob/main/.assets/BRAND.md#theme-rules).

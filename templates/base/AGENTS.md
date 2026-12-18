@@ -44,7 +44,7 @@ When you change a source document, update every derived document **in the same c
 ## Theme rules
 
 {{display_name}} is a room in the estate, the shared theme across [{{owner}}](https://github.com/{{owner}})'s repositories; each repository is a room in it.
-Where the theme may and may not appear is set once for every room, in the [Theme rules](https://github.com/{{owner}}/{{owner}}/blob/main/.assets/BRAND.md#theme-rules) of the estate's master guide.
+Where the theme may and may not appear is set once for every room, in the [Theme rules](https://github.com/vixygrey/muniment/blob/main/.assets/BRAND.md#theme-rules) of the estate's master guide, which Muniment keeps (Muniment's [brand-guide](https://github.com/vixygrey/muniment/blob/main/docs/decisions/brand-guide.md)).
 Follow them, and change them in the master guide, never with a copy here.
 If {{display_name}} adopts stricter rules of its own, record them in a decision record and list them here.
 

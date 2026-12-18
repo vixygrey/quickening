@@ -1021,12 +1021,14 @@ mod tests {
     }
 
     #[test]
-    fn theme_rules_link_to_the_owners_master_guide() {
+    fn theme_rules_link_to_the_master_guide_in_muniment_whatever_the_owner() {
+        // The rules are the estate's, so the link doesn't follow --owner (Muniment's
+        // brand-guide.md).
         let mut options = options("base");
         options.owner = "someone".into();
         let vars = variables(&options);
         let files = render("base", &vars).unwrap();
-        let link = "https://github.com/someone/someone/blob/main/.assets/BRAND.md#theme-rules";
+        let link = "https://github.com/vixygrey/muniment/blob/main/.assets/BRAND.md#theme-rules";
         for path in ["AGENTS.md", ".assets/BRAND.md"] {
             assert!(files[path].contains(link), "{path} doesn't link to {link}");
         }
