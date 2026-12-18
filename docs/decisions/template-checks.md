@@ -12,7 +12,7 @@ In the context of templates that are the product, facing template changes and up
 ## Decision
 
 - `templates.yml` generates a project of every kind and runs exactly the commands its AGENTS.md and CI workflow list; tests keep all three in step.
-- Its `Markdown` job runs `rumdl check .` on Quickening, then on each generated kind with that project's own configuration.
+- Its `Markdown` job runs `rumdl check .` on Quickening, then on each generated kind, with and without every brand value given, under its own configuration.
 - rumdl's action is pinned by SHA and names the same release in its `version` input; a test requires them to match.
 - `.markdownlintignore` leaves out `templates/`, linted rendered, and `generated/`.
 - Tests keep Quickening's `ci.yml`, `.markdownlint.jsonc`, `.gitattributes` and `.pre-commit-config.yaml` identical to what it writes for a Rust project.
@@ -20,14 +20,14 @@ In the context of templates that are the product, facing template changes and up
 
 ## Options considered
 
-- **Generate and check every kind (chosen):** every template proven on each pull request.
-- **A test repository per kind:** tests the exact workflow files, but only once.
-- **Lint `templates/` raw:** fragments would carry lint comments into output.
+- **Generate and check every kind (chosen):** every template proven per pull request.
+- **A test repository per kind:** tests exact workflow files, but once.
+- **Lint `templates/` raw:** fragments would carry lint comments out.
 
 ## Consequences
 
 - Each kind's commands run, not its generated workflow, so a setup-step mistake shows only in a real project.
-- Runs depend on npm, Rust's servers, and GitHub's release downloads.
+- Runs depend on npm, Rust's servers, and GitHub releases.
 - Each rumdl update needs its `version` input moved by hand.
 
 ## History
@@ -37,3 +37,4 @@ In the context of templates that are the product, facing template changes and up
 - 2026-12-14: Quickening lints its own Markdown ([ADR-0016](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0016-lint-own-markdown.md), [quickening#62](https://github.com/vixygrey/quickening/issues/62)).
 - 2026-12-14: too-young template versions fail ([ADR-0019](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0019-minimum-release-age.md), [quickening#69](https://github.com/vixygrey/quickening/issues/69)).
 - 2026-12-18: consolidated into this topic file (#85).
+- 2026-12-18: each kind is also linted with every brand value given, after a filled-in room broke MD049 (#88).

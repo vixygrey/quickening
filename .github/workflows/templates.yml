@@ -84,5 +84,11 @@ jobs:
             echo "::group::${kind}"
             target/debug/quickening new sample --kind "$kind" --into "generated/$kind" --no-vcs
             (cd "generated/$kind" && rumdl check --no-cache .)
+            # Again with every brand value given, so text the options fill in is linted too.
+            target/debug/quickening new sample --kind "$kind" --into "generated/$kind-filled" --no-vcs \
+              --display-name "Sample Project" --glyph "🌱" --room "the test bed" \
+              --hook "Every seed is sown in the dark." \
+              --description "A sample project, generated so its Markdown can be linted."
+            (cd "generated/$kind-filled" && rumdl check --no-cache .)
             echo "::endgroup::"
           done
