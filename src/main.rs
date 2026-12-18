@@ -2332,6 +2332,14 @@ mod tests {
                 index.contains(&format!("{muniment}decision-records.md")),
                 "{kind}"
             );
+            // The topic table is Hedgewitch's to write, exactly as `hedgewitch tend --index`
+            // writes it for a repository with no records, so a new project passes `tend`.
+            assert!(
+                index.ends_with(
+                    "<!-- tend:topics -->\n\nNo decision records yet.\n\n<!-- /tend:topics -->\n"
+                ),
+                "{kind}"
+            );
             assert!(files["AGENTS.md"].contains("rewritten in place"), "{kind}");
             assert!(
                 files["docs/requirements/_template.md"]
