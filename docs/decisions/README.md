@@ -2,15 +2,18 @@
 
 Each file records Quickening's current decision on one topic, in the format Muniment's [decision-records](https://github.com/vixygrey/muniment/blob/main/docs/decisions/decision-records.md) sets out.
 The rules every room follows, which Quickening's templates put into effect, are estate-wide and live in [Muniment's decision records](https://github.com/vixygrey/muniment/tree/main/docs/decisions); Quickening keeps no copy.
-To add one, copy [_template.md](_template.md) to `<topic>.md` and add a row below.
-This index is kept by hand until Hedgewitch generates it ([vixygrey/hedgewitch#58](https://github.com/vixygrey/hedgewitch/issues/58)).
+To add one, copy [_template.md](_template.md) to `<topic>.md`, then run `hedgewitch tend --index` to write its row in the table below, which Hedgewitch generates.
 
-| Topic | Decision | Scope | Status |
+<!-- tend:topics -->
+
+| Topic | Area | Scope | Status |
 | :--- | :--- | :--- | :--- |
-| [node-kinds](node-kinds.md) | The Node kinds share the `node` layer, and creating a project installs nothing | repo | Accepted |
-| [rust-kind](rust-kind.md) | A new Rust project starts on Quickening's pinned Rust release, with a `Cargo.lock` Cargo writes offline | repo | Accepted |
-| [template-checks](template-checks.md) | Quickening's CI generates every kind, runs its checks, and lints its Markdown and Quickening's own | repo | Accepted |
-| [templates](templates.md) | Templates are embedded files layered from `base` through shared layers to the kind, with no dependencies | repo | Accepted |
+| [The Node kinds](node-kinds.md) | templates | repo | Accepted |
+| [The Rust kind](rust-kind.md) | templates | repo | Accepted |
+| [Template checks](template-checks.md) | ci | repo | Accepted |
+| [Templates](templates.md) | templates | repo | Accepted |
+
+<!-- /tend:topics -->
 
 ## Former numbers
 
