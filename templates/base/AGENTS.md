@@ -15,7 +15,7 @@ Update this section as soon as that stops being true.
 
 | If you are changing... | Read first |
 | :--- | :--- |
-| Anything | The index in [docs/decisions/](docs/decisions/) |
+| Anything | The index in [docs/decisions/](docs/decisions/), and the estate-wide rules in [Muniment's decision records](https://github.com/vixygrey/muniment/tree/main/docs/decisions) |
 | A design choice | The relevant record in [docs/decisions/](docs/decisions/) |
 | Any user-facing text, command output, or wording a model reads | The [Theme rules](#theme-rules) below and [.assets/BRAND.md](.assets/BRAND.md) |
 
@@ -25,7 +25,9 @@ Add a row whenever a decision record governs a specific area of the code.
 
 Documents are layered; derived documents must never contradict their sources.
 
-1. `docs/decisions/NNNN-*.md`: design decisions. **Never edit an accepted decision's substance.** Write a new record that supersedes it, and mark the old one `Superseded by ADR-NNNN`.
+1. `docs/decisions/<topic>.md`, and the estate-wide records in Muniment: design decisions, recorded only above the threshold in Muniment's [decision-records](https://github.com/vixygrey/muniment/blob/main/docs/decisions/decision-records.md).
+   **A changed decision is rewritten in place**, after the maintainer approves its one-sentence decision in the issue, with a dated History line that links the last commit holding the old text.
+   Requirements, where an area needs them, live in `docs/requirements/<area>.md` (Muniment's [requirement-areas](https://github.com/vixygrey/muniment/blob/main/docs/decisions/requirement-areas.md)).
 2. Everything else: the other documents and the code.
 
 Behavior changes start in the documents. Code follows.
@@ -56,7 +58,7 @@ The correct solution is the only acceptable solution, however much work it takes
 - **Never silence a signal.** Do not disable, skip, or weaken tests, lints, CI checks, or compiler warnings to get a change through. A suppressed lint needs a comment explaining why the lint is wrong in that exact place.
 - **Never swallow errors.** No ignored results, empty catch-alls, or fallbacks that hide a failure.
 - **No special cases to pass a test.** Tests verify behavior; code never detects or bends around them.
-- **Fix the design when the design is wrong.** If the right solution conflicts with a decision record, stop, write a new record first, then implement.
+- **Fix the design when the design is wrong.** If the right solution conflicts with a decision record, stop, change the record first, then implement.
 - **If the right fix is bigger than the task, say so.** Stop, explain what the correct solution requires, and get agreement to widen the scope. Do not ship a smaller workaround in its place.
 - Effort, time, and the size of a diff are never reasons to choose a lesser solution. When in doubt, ask rather than compromise.
 
