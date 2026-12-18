@@ -20,7 +20,7 @@ This page is the short version for people; [AGENTS.md](AGENTS.md) has the full r
    Keep the branch current by rebasing it, never by merging `main` into it.
 
 The templates are the product: a change under `templates/` follows the template rules in AGENTS.md, and CI generates a project of every kind and runs its checks.
-A change to a design decision starts with a new decision record, never an edit to an accepted one.
+A change to a design decision starts in its issue: once the maintainer approves the one-sentence decision there, the record is rewritten in place with a History line.
 
 ## Releasing
 
@@ -29,4 +29,4 @@ The maintainer releases:
 1. Set the new version in `Cargo.toml` and run `cargo check` so `Cargo.lock` follows, in a `chore: release X.Y.Z` commit, and land it.
 2. Tag that commit on `main` with a signed tag: `git fetch`, then `git tag -s vX.Y.Z -m "Quickening X.Y.Z" origin/main`, then `git push origin vX.Y.Z`.
 
-Don't release until every room has dropped its `land.yml`: those files pin Quickening's old Landing workflow, and Dependabot would move them to a release that no longer has it ([ADR-0022](docs/decisions/0022-merge-commits.md)).
+Don't release until every room has dropped its `land.yml`: those files pin Quickening's old Landing workflow, and Dependabot would move them to a release that no longer has it (Muniment's [landing](https://github.com/vixygrey/muniment/blob/main/docs/decisions/landing.md)).

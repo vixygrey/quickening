@@ -11,10 +11,10 @@ use std::process::{Command, ExitCode};
 mod layout;
 
 // `RUST_TOOLCHAIN` and `RUST_VERSION`: the Rust release Quickening pins, such as `1.100.1`,
-// and its major and minor, such as `1.100`; a new Rust project starts on them (ADR-0006).
+// and its major and minor, such as `1.100`; a new Rust project starts on them (docs/decisions/rust-kind.md).
 // `KINDS`: every kind, from the folders in `templates/`, as (name, summary), `base` first.
 // `KIND_LAYERS`: each kind's template folders in the order they are layered, such as
-// `["base", "_layers/node", "typescript"]` (ADR-0011).
+// `["base", "_layers/node", "typescript"]` (docs/decisions/templates.md).
 // `TEMPLATES`: every template file, as (path under `templates/`, contents).
 include!(concat!(env!("OUT_DIR"), "/templates.rs"));
 
@@ -353,7 +353,7 @@ fn output_path(template: &str) -> String {
 }
 
 /// Renders every file for a kind: `base` first, then the shared layers the kind names, then
-/// the kind's own layer on top (ADR-0005, ADR-0011).
+/// the kind's own layer on top (docs/decisions/templates.md).
 ///
 /// Within a layer, `_fragments/<key>.md` fills `{{fragment:<key>}}`, a file ending in
 /// `.append` is added to the end of the same file from an earlier layer, and any other
@@ -565,7 +565,7 @@ fn write_files(root: &Path, files: &BTreeMap<String, String>) -> Result<(), Erro
 /// How to create the repository by hand, for errors that leave it to the user.
 const INIT_COMMAND: &str = "git init -b main";
 
-/// Creates the project's git repository, on `main` (ADR-0021).
+/// Creates the project's git repository, on `main` (Muniment's version-control.md).
 ///
 /// `git` is the program to run as git, so tests can stand in for it.
 fn init_repository(root: &Path, git: &str) -> Result<(), Error> {
@@ -589,7 +589,7 @@ fn init_repository(root: &Path, git: &str) -> Result<(), Error> {
     }
 }
 
-/// Writes `Cargo.lock` for a new Rust project, so its `--locked` checks pass (ADR-0007).
+/// Writes `Cargo.lock` for a new Rust project, so its `--locked` checks pass (docs/decisions/rust-kind.md).
 ///
 /// `--offline` keeps Cargo from reaching the network, and `RUSTUP_AUTO_INSTALL=0` keeps
 /// rustup from downloading the pinned release; if it isn't installed, this fails instead.
@@ -622,7 +622,7 @@ fn generate_lockfile(root: &Path, repo_pending: bool) -> Result<(), Error> {
     }
 }
 
-/// Whether `kind` writes a CI workflow (ADR-0012).
+/// Whether `kind` writes a CI workflow (Muniment's ci.md).
 fn has_ci(kind: &str) -> bool {
     KIND_LAYERS
         .iter()
@@ -682,7 +682,7 @@ fn next_steps(options: &Options) -> Vec<String> {
     ));
     notes.push(format!(
         "Let pull requests land only as merge commits, which keep their commits' signatures \
-         (ADR-0022 in Quickening): `gh api -X PATCH repos/{owner}/{repo} \
+         (Muniment's landing.md): `gh api -X PATCH repos/{owner}/{repo} \
          -F allow_merge_commit=true -F allow_squash_merge=false -F allow_rebase_merge=false`."
     ));
     let requirements = if has_ci(&options.kind) {
@@ -974,7 +974,7 @@ mod tests {
                 .unwrap_or_else(|e| panic!("Quickening's own {path}: {e}"));
             if path == ".github/dependabot.yml" {
                 // Quickening also watches the starting versions of every kind with a
-                // package.json (ADR-0010): what it writes for a Rust project, then one npm
+                // package.json (docs/decisions/node-kinds.md): what it writes for a Rust project, then one npm
                 // entry for each of those kinds, and nothing else.
                 let extra = own.strip_prefix(files[path].as_str()).unwrap_or_else(|| {
                     panic!("Quickening's own {path} doesn't start with the template")
@@ -1998,7 +1998,7 @@ mod tests {
             let files = render(kind, &test_vars(&options(kind))).unwrap();
             assert!(
                 !files.contains_key(".github/workflows/land.yml"),
-                "{kind}: GitHub lands pull requests, with no workflow (ADR-0022)"
+                "{kind}: GitHub lands pull requests, with no workflow (Muniment's landing.md)"
             );
             for path in ["AGENTS.md", "CONTRIBUTING.md"] {
                 assert!(files[path].contains("merge commit"), "{kind}: {path}");
@@ -2186,7 +2186,7 @@ mod tests {
     #[test]
     fn prettier_leaves_the_markdown_lint_configuration_parseable_by_rumdl() {
         // Prettier writes a trailing comma in a .jsonc file, which rumdl can't parse:
-        // it then ignores the file without saying so (ADR-0015). Every kind that runs
+        // it then ignores the file without saying so (Muniment's linting-and-formatting.md). Every kind that runs
         // Prettier on the whole project turns trailing commas off for that file.
         for (kind, _) in KINDS {
             let files = render(kind, &test_vars(&options(kind))).unwrap();
@@ -2208,7 +2208,7 @@ mod tests {
     #[test]
     fn pnpm_refuses_versions_younger_than_dependabots_cooldown() {
         // A version Dependabot would still be waiting on must not install either, so a
-        // template pinned by hand to a too-young release fails templates.yml (ADR-0019).
+        // template pinned by hand to a too-young release fails templates.yml (docs/decisions/template-checks.md).
         for (kind, _) in KINDS {
             let files = render(kind, &test_vars(&options(kind))).unwrap();
             if !files.contains_key("package.json") {
@@ -2243,7 +2243,7 @@ mod tests {
     #[test]
     fn quickenings_markdown_job_installs_the_rumdl_release_its_action_names() {
         // Dependabot moves the action's SHA and version comment, never the `version`
-        // input, so the two must match or the job lints with an older rumdl (ADR-0015).
+        // input, so the two must match or the job lints with an older rumdl (docs/decisions/template-checks.md).
         let workflow = include_str!("../.github/workflows/templates.yml");
         let action = workflow
             .lines()
@@ -2341,7 +2341,7 @@ mod tests {
             assert!(config.contains("stages: [pre-commit]"), "{kind}");
             assert!(config.contains("stages: [pre-push]"), "{kind}");
             // The push hook scans a range of commits, so it must run even when the range
-            // changes no file: a secret added and then removed leaves none (ADR-0018).
+            // changes no file: a secret added and then removed leaves none (Muniment's secret-scanning.md).
             let push_hook = config
                 .split("- id: gitleaks")
                 .find(|hook| hook.contains("stages: [pre-push]"))
@@ -2367,7 +2367,7 @@ mod tests {
 
     #[test]
     fn every_kind_uses_git_alone() {
-        // git is the only version control tool (ADR-0021).
+        // git is the only version control tool (Muniment's version-control.md).
         for (kind, _) in KINDS {
             for (path, content) in render(kind, &test_vars(&options(kind))).unwrap() {
                 let content = content.to_lowercase();

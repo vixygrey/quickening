@@ -1,5 +1,5 @@
 # Quickening only: proves every kind's template works by generating a project of
-# each kind and running the checks its own CI workflow runs (ADR-0012). A fresh
+# each kind and running the checks its own CI workflow runs (docs/decisions/template-checks.md). A fresh
 # project has no lockfile yet, so packages are installed without --frozen-lockfile.
 name: Templates
 
