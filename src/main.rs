@@ -464,7 +464,7 @@ fn variables(options: &Options) -> BTreeMap<&'static str, String> {
         options
             .room
             .as_ref()
-            .map_or_else(|| UNDECIDED.to_string(), |room| format!("*{room}*")),
+            .map_or_else(|| UNDECIDED.to_string(), |room| format!("_{room}_")),
     );
     vars.insert("hook", undecided(&options.hook));
     // The README's title and hook are left out, not marked "to be decided", when not given.
@@ -998,7 +998,7 @@ mod tests {
     fn values_reach_the_brand_guide() {
         let vars = variables(&options("base"));
         let files = render("base", &vars).unwrap();
-        assert!(files[".assets/BRAND.md"].contains("| **Room** | *the nursery* |"));
+        assert!(files[".assets/BRAND.md"].contains("| **Room** | _the nursery_ |"));
         assert!(files[".assets/BRAND.md"].contains("| **Hook** | _to be decided_ |"));
     }
 
