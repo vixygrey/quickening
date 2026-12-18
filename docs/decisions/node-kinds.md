@@ -7,7 +7,7 @@ scope: repo
 
 # The Node kinds
 
-In the context of several Node kinds, facing setup each would otherwise copy and an install that needs the network, we chose one shared `node` layer and no install while creating a project over per-kind copies and installing at once, so the setup is written once and creating stays offline, accepting that `pnpm-lock.yaml` exists only after the first `pnpm install`.
+Every Node kind shares one `node` layer for its setup, and creating a project installs nothing, rather than each kind keeping its own copy and installing at once. The setup is written once, and creating a project stays offline. The cost is that `pnpm-lock.yaml` exists only after the first `pnpm install`.
 
 ## Decision
 
@@ -32,3 +32,4 @@ In the context of several Node kinds, facing setup each would otherwise copy and
 - 2026-12-13: the shared `node` layer ([ADR-0011](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0011-shared-layers.md), [quickening#35](https://github.com/vixygrey/quickening/issues/35)).
 - 2026-12-14: TypeScript held at 6 for the templates ([ADR-0014](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0014-linting-and-formatting.md), [quickening#54](https://github.com/vixygrey/quickening/issues/54)).
 - 2026-12-18: consolidated into this topic file; the toolchain itself is Muniment's [toolchains](https://github.com/vixygrey/muniment/blob/main/docs/decisions/toolchains.md) (#85).
+- 2026-12-18: the one-sentence decision becomes a decision paragraph (#104); [the old text](https://github.com/vixygrey/quickening/blob/be470b9f12a127c53dcfa06d23564e0d18b2e604/docs/decisions/node-kinds.md).

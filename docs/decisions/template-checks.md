@@ -7,7 +7,7 @@ scope: repo
 
 # Template checks
 
-In the context of templates that are the product, facing template changes and update pull requests that could break generated projects unnoticed, we chose CI that generates every kind, runs its own checks, and lints its Markdown, and lints Quickening's own Markdown with every room's rules, over checking only Quickening's code, so a broken template fails before merging, accepting slower CI that downloads packages each run.
+Quickening's CI generates a project of every kind, runs that kind's own checks, and lints its Markdown and Quickening's own, rather than checking only Quickening's code. A broken template fails before it merges. The cost is slower CI that downloads packages on every run.
 
 ## Decision
 
@@ -38,3 +38,4 @@ In the context of templates that are the product, facing template changes and up
 - 2026-12-14: too-young template versions fail ([ADR-0019](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0019-minimum-release-age.md), [quickening#69](https://github.com/vixygrey/quickening/issues/69)).
 - 2026-12-18: consolidated into this topic file (#85).
 - 2026-12-18: each kind is also linted with every brand value given, after a filled-in room broke MD049 (#88).
+- 2026-12-18: the one-sentence decision becomes a decision paragraph (#104); [the old text](https://github.com/vixygrey/quickening/blob/be470b9f12a127c53dcfa06d23564e0d18b2e604/docs/decisions/template-checks.md).

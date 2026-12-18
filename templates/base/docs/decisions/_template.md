@@ -7,7 +7,7 @@ scope: repo
 
 # The topic, in a few words
 
-In the context of the situation, facing the problem, we chose the option over the main alternative, to achieve the goal, accepting the cost.
+What is chosen, and the alternative it is chosen over, with the project, a part of it, or every repository as the subject. Why, in one sentence. The cost, in one sentence.
 
 ## Decision
 

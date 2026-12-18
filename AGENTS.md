@@ -34,7 +34,7 @@ Add a row whenever a decision record governs a specific area of the code.
 Documents are layered; derived documents must never contradict their sources.
 
 1. `docs/decisions/<topic>.md`, and the estate-wide records in Muniment: design decisions, recorded only above the threshold in Muniment's [decision-records](https://github.com/vixygrey/muniment/blob/main/docs/decisions/decision-records.md).
-   **A changed decision is rewritten in place**, after the maintainer approves its one-sentence decision in the issue, with a dated History line that links the last commit holding the old text.
+   **A changed decision is rewritten in place**, after the maintainer approves its decision paragraph in the issue, with a dated History line that links the last commit holding the old text.
 2. Everything else: the other documents and the code.
 
 Behavior changes start in the documents. Code follows.

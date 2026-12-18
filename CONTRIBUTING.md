@@ -20,7 +20,7 @@ This page is the short version for people; [AGENTS.md](AGENTS.md) has the full r
    Keep the branch current by rebasing it, never by merging `main` into it.
 
 The templates are the product: a change under `templates/` follows the template rules in AGENTS.md, and CI generates a project of every kind and runs its checks.
-A change to a design decision starts in its issue: once the maintainer approves the one-sentence decision there, the record is rewritten in place with a History line.
+A change to a design decision starts in its issue: once the maintainer approves the decision paragraph there, the record is rewritten in place with a History line.
 
 ## Releasing
 
