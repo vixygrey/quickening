@@ -25,8 +25,8 @@ Quickening the tool scaffolds a new project with the conventions every room on t
 | `.assets/BRAND.md` | A starter brand guide: name, room, glyph, hook, motif, and asset slots, pointing to the estate's master guide for palette and type |
 | `README.md` | A starter README: the masthead slot, the glyph and name, the hook, the description, and links to AGENTS.md, the decision records, and the brand guide. A glyph or hook left out is left out of the README too |
 | `CONTRIBUTING.md` | A short guide for people: the issue forms, private security reports, branching, signed Conventional Commits, and pull requests, pointing to AGENTS.md for the full rules |
-| `docs/decisions/` | A decision record index, a template, and ADR-0001 |
-| `.github/` | Issue forms (Grievance for bug reports, Petition for feature requests, Writ for planned work), a private security-report link, a pull request template, and, for every kind but `base`, a CI workflow that runs the kind's checks and refuses merge commits in a pull request ([ADR-0022](docs/decisions/0022-merge-commits.md)) |
+| `docs/decisions/`, `docs/requirements/` | A decision record index that links to the estate-wide records in Muniment, a record template, and a requirement area template |
+| `.github/` | Issue forms (Grievance for bug reports, Petition for feature requests, Writ for planned work), a private security-report link, a pull request template, and, for every kind but `base`, a CI workflow that runs the kind's checks and refuses merge commits in a pull request (Muniment's [landing](https://github.com/vixygrey/muniment/blob/main/docs/decisions/landing.md)) |
 | `.pre-commit-config.yaml` | A gitleaks secret scan, of staged changes before a git commit and of the commits being pushed before a push, once the hooks are installed in the clone |
 | `.gitattributes` | Stores every text file with LF line endings, whatever each person's git settings are; labels `git diff` changes by Markdown heading (and, for Rust, by function); marks images, fonts, and PDFs as binary; and has GitHub collapse lockfiles in pull request diffs |
 | `.gitignore`, `.editorconfig` | Shared defaults, plus additions for the project's language |
@@ -76,7 +76,7 @@ cargo build --release
 ```
 
 Quickening has no dependencies, so it builds with no network access.
-How the templates work is in [ADR-0005](docs/decisions/0005-template-layout.md), and how kinds share files is in [ADR-0011](docs/decisions/0011-shared-layers.md).
+How the templates work, and how kinds share files, is in [templates](docs/decisions/templates.md).
 
 ## Part of the estate
 

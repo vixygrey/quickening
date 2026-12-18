@@ -1,10 +1,8 @@
 # Decision records
 
-Each record captures one design decision: its context, the decision, and its consequences.
-Documents cite records by their id, for example "ADR-0001".
-An accepted record changes only through a new one that supersedes it.
-To add one, copy [0000-template.md](0000-template.md) to the next number and add a row below.
+Each file records {{display_name}}'s current decision on one topic, in the format Muniment's [decision-records](https://github.com/vixygrey/muniment/blob/main/docs/decisions/decision-records.md) sets out.
+The rules every repository on the estate follows are estate-wide and live in [Muniment's decision records](https://github.com/vixygrey/muniment/tree/main/docs/decisions); {{display_name}} keeps no copy.
+Write a record only for a decision above the threshold that record sets: copy [_template.md](_template.md) to `<topic>.md`, and add a row below.
 
-| ADR | Decision | Status |
-| :--- | :--- | :--- |
-| [0001](0001-record-decisions.md) | {{display_name}} records its design decisions as numbered ADRs | Accepted |
+| Topic | Decision | Scope | Status |
+| :--- | :--- | :--- | :--- |

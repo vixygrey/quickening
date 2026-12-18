@@ -1,6 +1,6 @@
 //! Embeds every file under `templates/` into the binary as a static table, lists the kinds
-//! from the folders there and the layers each builds from (ADR-0005, ADR-0011), and records
-//! the Rust release Quickening pins, which new Rust projects start on (ADR-0006).
+//! from the folders there and the layers each builds from (docs/decisions/templates.md), and records
+//! the Rust release Quickening pins, which new Rust projects start on (docs/decisions/rust-kind.md).
 
 #[path = "src/layout.rs"]
 mod layout;

@@ -36,4 +36,4 @@ Out of scope: vulnerabilities in `git` or `gh` themselves, which go to their own
 ## Dependencies and scanning
 
 Quickening has no crate dependencies, so it builds from a fresh checkout with no network access, and has no dependency advisories to track.
-Dependabot keeps its GitHub Actions and Rust toolchain pins current, and gitleaks scans for secrets at commit time and at push time ([ADR-0013](docs/decisions/0013-secret-scanning.md), [ADR-0018](docs/decisions/0018-push-scan-always-runs.md)), with GitHub's secret scanning and push protection on as a backstop.
+Dependabot keeps its GitHub Actions and Rust toolchain pins current, and gitleaks scans for secrets at commit time and at push time (Muniment's [secret-scanning](https://github.com/vixygrey/muniment/blob/main/docs/decisions/secret-scanning.md)), with GitHub's secret scanning and push protection on as a backstop.

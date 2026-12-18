@@ -11,10 +11,10 @@ use std::process::{Command, ExitCode};
 mod layout;
 
 // `RUST_TOOLCHAIN` and `RUST_VERSION`: the Rust release Quickening pins, such as `1.100.1`,
-// and its major and minor, such as `1.100`; a new Rust project starts on them (ADR-0006).
+// and its major and minor, such as `1.100`; a new Rust project starts on them (docs/decisions/rust-kind.md).
 // `KINDS`: every kind, from the folders in `templates/`, as (name, summary), `base` first.
 // `KIND_LAYERS`: each kind's template folders in the order they are layered, such as
-// `["base", "_layers/node", "typescript"]` (ADR-0011).
+// `["base", "_layers/node", "typescript"]` (docs/decisions/templates.md).
 // `TEMPLATES`: every template file, as (path under `templates/`, contents).
 include!(concat!(env!("OUT_DIR"), "/templates.rs"));
 
@@ -73,9 +73,6 @@ enum Error {
         detail: String,
         repo_pending: bool,
     },
-    ClockBeforeEpoch {
-        seconds: u64,
-    },
 }
 
 impl fmt::Display for Error {
@@ -116,12 +113,6 @@ impl fmt::Display for Error {
                 "Template {file} contains {marker}, which nothing fills, so nothing was written.\n\
                  This is a bug in Quickening's templates; please report it. \
                  (A template writes `{{{{{{{{` for a literal `{{{{`.)"
-            ),
-            Error::ClockBeforeEpoch { seconds } => write!(
-                f,
-                "The system clock is set {seconds} seconds before 1970-01-01, so today's date \
-                 for ADR-0001 can't be worked out, and nothing was written.\n\
-                 Set the system clock to the right date, then run the command again."
             ),
             Error::Lockfile {
                 path,
@@ -312,34 +303,6 @@ fn validate(options: &Options) -> Result<(), Error> {
     Ok(())
 }
 
-/// The date at `now` as YYYY-MM-DD in UTC.
-///
-/// The date is UTC, not local: the standard library can't read the local time zone, and a
-/// time zone crate would be Quickening's first dependency. So a project created in the
-/// evening west of UTC is dated the next day, as the ADR template's Date line says.
-fn utc_date(now: std::time::SystemTime) -> Result<String, Error> {
-    match now.duration_since(std::time::UNIX_EPOCH) {
-        Ok(elapsed) => Ok(civil_date(elapsed.as_secs() / 86_400)),
-        Err(before) => Err(Error::ClockBeforeEpoch {
-            seconds: before.duration().as_secs(),
-        }),
-    }
-}
-
-/// Converts days since 1970-01-01 to a calendar date (Howard Hinnant's algorithm).
-fn civil_date(days: u64) -> String {
-    let z = days as i64 + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + i64::from(month <= 2);
-    format!("{year:04}-{month:02}-{day:02}")
-}
-
 /// Turns a template path into an output path: `dot-` at the start of a component becomes `.`.
 fn output_path(template: &str) -> String {
     template
@@ -353,7 +316,7 @@ fn output_path(template: &str) -> String {
 }
 
 /// Renders every file for a kind: `base` first, then the shared layers the kind names, then
-/// the kind's own layer on top (ADR-0005, ADR-0011).
+/// the kind's own layer on top (docs/decisions/templates.md).
 ///
 /// Within a layer, `_fragments/<key>.md` fills `{{fragment:<key>}}`, a file ending in
 /// `.append` is added to the end of the same file from an earlier layer, and any other
@@ -479,8 +442,8 @@ fn escape_html(text: &str) -> String {
     out
 }
 
-/// The template variables for `options`, written on `date`.
-fn variables(options: &Options, date: &str) -> BTreeMap<&'static str, String> {
+/// The template variables for `options`.
+fn variables(options: &Options) -> BTreeMap<&'static str, String> {
     let undecided = |value: &Option<String>| value.clone().unwrap_or_else(|| UNDECIDED.to_string());
     let display_name = options
         .display_name
@@ -529,7 +492,6 @@ fn variables(options: &Options, date: &str) -> BTreeMap<&'static str, String> {
     );
     vars.insert("display_name_html", escape_html(&display_name));
     vars.insert("display_name", display_name);
-    vars.insert("date", date.to_string());
 
     if options.kind == "rust" {
         vars.insert("rust_toolchain", RUST_TOOLCHAIN.to_string());
@@ -565,7 +527,7 @@ fn write_files(root: &Path, files: &BTreeMap<String, String>) -> Result<(), Erro
 /// How to create the repository by hand, for errors that leave it to the user.
 const INIT_COMMAND: &str = "git init -b main";
 
-/// Creates the project's git repository, on `main` (ADR-0021).
+/// Creates the project's git repository, on `main` (Muniment's version-control.md).
 ///
 /// `git` is the program to run as git, so tests can stand in for it.
 fn init_repository(root: &Path, git: &str) -> Result<(), Error> {
@@ -589,7 +551,7 @@ fn init_repository(root: &Path, git: &str) -> Result<(), Error> {
     }
 }
 
-/// Writes `Cargo.lock` for a new Rust project, so its `--locked` checks pass (ADR-0007).
+/// Writes `Cargo.lock` for a new Rust project, so its `--locked` checks pass (docs/decisions/rust-kind.md).
 ///
 /// `--offline` keeps Cargo from reaching the network, and `RUSTUP_AUTO_INSTALL=0` keeps
 /// rustup from downloading the pinned release; if it isn't installed, this fails instead.
@@ -622,7 +584,7 @@ fn generate_lockfile(root: &Path, repo_pending: bool) -> Result<(), Error> {
     }
 }
 
-/// Whether `kind` writes a CI workflow (ADR-0012).
+/// Whether `kind` writes a CI workflow (Muniment's ci.md).
 fn has_ci(kind: &str) -> bool {
     KIND_LAYERS
         .iter()
@@ -682,7 +644,7 @@ fn next_steps(options: &Options) -> Vec<String> {
     ));
     notes.push(format!(
         "Let pull requests land only as merge commits, which keep their commits' signatures \
-         (ADR-0022 in Quickening): `gh api -X PATCH repos/{owner}/{repo} \
+         (Muniment's landing.md): `gh api -X PATCH repos/{owner}/{repo} \
          -F allow_merge_commit=true -F allow_squash_merge=false -F allow_rebase_merge=false`."
     ));
     let requirements = if has_ci(&options.kind) {
@@ -737,7 +699,7 @@ fn creation_report(options: &Options, root: &Path, written: &[&str], notes: &[St
 
 /// Writes the project and returns what to print about it.
 fn create(options: &Options) -> Result<String, Error> {
-    let vars = variables(options, &utc_date(std::time::SystemTime::now())?);
+    let vars = variables(options);
     let files = render(&options.kind, &vars)?;
     let root = options
         .into
@@ -814,11 +776,6 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
 
-    /// Variables for tests, with a fixed date so tests never depend on the clock.
-    fn test_vars(options: &Options) -> BTreeMap<&'static str, String> {
-        variables(options, "2026-12-13")
-    }
-
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
     }
@@ -845,7 +802,7 @@ mod tests {
         // A `{{` can still appear in the output where a template wrote `{{{{`, such as a
         // workflow's `${{ github.ref }}`.
         for (kind, _) in KINDS {
-            let vars = test_vars(&options(kind));
+            let vars = variables(&options(kind));
             render(kind, &vars).unwrap_or_else(|e| panic!("{kind}: {e}"));
         }
     }
@@ -857,11 +814,18 @@ mod tests {
         // Both skip HTML comments and blank lines before it, as this does. A file that
         // can't start with a heading turns the rule off in one of those comments.
         for (kind, _) in KINDS {
-            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let files = render(kind, &variables(&options(kind))).unwrap();
             let markdown: Vec<_> = files.iter().filter(|(p, _)| p.ends_with(".md")).collect();
             assert!(!markdown.is_empty(), "{kind}: no Markdown files");
             for (path, text) in markdown {
                 let mut rest = text.trim_start();
+                // Front matter comes before the heading, as rumdl's MD041 allows.
+                if let Some(front) = rest.strip_prefix("---\n") {
+                    let (_, after) = front
+                        .split_once("\n---\n")
+                        .unwrap_or_else(|| panic!("{kind}: {path} has unclosed front matter"));
+                    rest = after.trim_start();
+                }
                 let mut disabled = false;
                 while let Some(comment) = rest.strip_prefix("<!--") {
                     let (inside, after) = comment
@@ -883,15 +847,15 @@ mod tests {
 
     #[test]
     fn base_has_the_shared_files() {
-        let vars = test_vars(&options("base"));
+        let vars = variables(&options("base"));
         let files = render("base", &vars).unwrap();
         for path in [
             "AGENTS.md",
             "CONTRIBUTING.md",
             ".assets/BRAND.md",
             "docs/decisions/README.md",
-            "docs/decisions/0000-template.md",
-            "docs/decisions/0001-record-decisions.md",
+            "docs/decisions/_template.md",
+            "docs/requirements/_template.md",
             ".gitignore",
             ".editorconfig",
             ".gitattributes",
@@ -916,7 +880,7 @@ mod tests {
 
     #[test]
     fn issue_forms_have_their_name_title_and_label() {
-        let vars = test_vars(&options("base"));
+        let vars = variables(&options("base"));
         let files = render("base", &vars).unwrap();
         for (form, name, label) in [
             ("grievance", "Grievance (bug report)", Some("bug")),
@@ -957,7 +921,7 @@ mod tests {
         let Ok(Cli::New(options)) = parse(&args(&["new", "quickening", "--kind", "rust"])) else {
             panic!("`new quickening --kind rust` should parse");
         };
-        let files = render("rust", &test_vars(&options)).unwrap();
+        let files = render("rust", &variables(&options)).unwrap();
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let generated: Vec<_> = files
             .keys()
@@ -974,7 +938,7 @@ mod tests {
                 .unwrap_or_else(|e| panic!("Quickening's own {path}: {e}"));
             if path == ".github/dependabot.yml" {
                 // Quickening also watches the starting versions of every kind with a
-                // package.json (ADR-0010): what it writes for a Rust project, then one npm
+                // package.json (docs/decisions/node-kinds.md): what it writes for a Rust project, then one npm
                 // entry for each of those kinds, and nothing else.
                 let extra = own.strip_prefix(files[path].as_str()).unwrap_or_else(|| {
                     panic!("Quickening's own {path} doesn't start with the template")
@@ -1012,7 +976,7 @@ mod tests {
 
     #[test]
     fn kinds_layer_on_top_of_base() {
-        let vars = test_vars(&options("rust"));
+        let vars = variables(&options("rust"));
         let files = render("rust", &vars).unwrap();
         assert!(files[".gitignore"].contains(".env") && files[".gitignore"].contains("/target/"));
         assert!(files[".editorconfig"].contains("[*.rs]"));
@@ -1020,7 +984,7 @@ mod tests {
         assert!(!files["AGENTS.md"].contains("Write the commands that run every check"));
         assert!(files.contains_key("Cargo.toml") && files.contains_key("src/main.rs"));
 
-        let vars = test_vars(&options("typescript"));
+        let vars = variables(&options("typescript"));
         let files = render("typescript", &vars).unwrap();
         assert!(files[".gitignore"].contains("node_modules/"));
         assert!(
@@ -1032,7 +996,7 @@ mod tests {
 
     #[test]
     fn values_reach_the_brand_guide() {
-        let vars = test_vars(&options("base"));
+        let vars = variables(&options("base"));
         let files = render("base", &vars).unwrap();
         assert!(files[".assets/BRAND.md"].contains("| **Room** | *the nursery* |"));
         assert!(files[".assets/BRAND.md"].contains("| **Hook** | _to be decided_ |"));
@@ -1043,7 +1007,7 @@ mod tests {
         let Ok(Cli::New(options)) = parse(&args(&["new", "sample"])) else {
             panic!("`new sample` should parse");
         };
-        let brand = &render("base", &test_vars(&options)).unwrap()[".assets/BRAND.md"];
+        let brand = &render("base", &variables(&options)).unwrap()[".assets/BRAND.md"];
         assert!(brand.contains("| **Room** | _to be decided_ |"), "{brand}");
         assert!(
             !brand.contains("*_") && !brand.contains("_*"),
@@ -1057,12 +1021,14 @@ mod tests {
     }
 
     #[test]
-    fn theme_rules_link_to_the_owners_master_guide() {
+    fn theme_rules_link_to_the_master_guide_in_muniment_whatever_the_owner() {
+        // The rules are the estate's, so the link doesn't follow --owner (Muniment's
+        // brand-guide.md).
         let mut options = options("base");
         options.owner = "someone".into();
-        let vars = test_vars(&options);
+        let vars = variables(&options);
         let files = render("base", &vars).unwrap();
-        let link = "https://github.com/someone/someone/blob/main/.assets/BRAND.md#theme-rules";
+        let link = "https://github.com/vixygrey/muniment/blob/main/.assets/BRAND.md#theme-rules";
         for path in ["AGENTS.md", ".assets/BRAND.md"] {
             assert!(files[path].contains(link), "{path} doesn't link to {link}");
         }
@@ -1098,12 +1064,12 @@ mod tests {
 
     #[test]
     fn repo_defaults_to_the_name_and_is_validated() {
-        assert_eq!(test_vars(&options("base"))["repo"], "sample");
+        assert_eq!(variables(&options("base"))["repo"], "sample");
 
         let Ok(Cli::New(options)) = parse(&args(&["new", "sample", "--repo", "sample-mcp"])) else {
             panic!("--repo sample-mcp should be accepted");
         };
-        let vars = test_vars(&options);
+        let vars = variables(&options);
         assert_eq!(vars["repo"], "sample-mcp");
         let files = render("base", &vars).unwrap();
         assert!(
@@ -1133,7 +1099,7 @@ mod tests {
                 let Ok(Cli::New(options)) = parse(&args(&list)) else {
                     panic!("{list:?} should parse");
                 };
-                let files = render(kind, &test_vars(&options)).unwrap();
+                let files = render(kind, &variables(&options)).unwrap();
                 let brand = &files[".assets/BRAND.md"];
                 assert!(
                     brand.starts_with(&format!("# {display} brand guide\n")),
@@ -1154,8 +1120,8 @@ mod tests {
                     "{kind}"
                 );
                 assert!(
-                    files["docs/decisions/0001-record-decisions.md"]
-                        .starts_with(&format!("# ADR-0001: {display} records")),
+                    files["docs/decisions/README.md"]
+                        .contains(&format!("{display}'s current decision")),
                     "{kind}"
                 );
                 match *kind {
@@ -1269,7 +1235,7 @@ mod tests {
         assert_eq!(layers("typescript"), ["base", "_layers/node", "typescript"]);
 
         // The node layer's files reach a TypeScript project, with nothing of its own left out.
-        let files = render("typescript", &test_vars(&options("typescript"))).unwrap();
+        let files = render("typescript", &variables(&options("typescript"))).unwrap();
         let names: Vec<&str> = files.keys().map(String::as_str).collect();
         assert_eq!(
             names,
@@ -1292,9 +1258,9 @@ mod tests {
                 "AGENTS.md",
                 "CONTRIBUTING.md",
                 "README.md",
-                "docs/decisions/0000-template.md",
-                "docs/decisions/0001-record-decisions.md",
                 "docs/decisions/README.md",
+                "docs/decisions/_template.md",
+                "docs/requirements/_template.md",
                 "eslint.config.js",
                 "mise.toml",
                 "package.json",
@@ -1419,7 +1385,7 @@ mod tests {
             layout::pinned_release(include_str!("../rust-toolchain.toml")).unwrap(),
             (RUST_TOOLCHAIN.to_string(), RUST_VERSION.to_string())
         );
-        let files = render("rust", &test_vars(&options("rust"))).unwrap();
+        let files = render("rust", &variables(&options("rust"))).unwrap();
         assert!(
             files["rust-toolchain.toml"].contains(&format!("channel = \"{RUST_TOOLCHAIN}\"\n"))
         );
@@ -1432,7 +1398,7 @@ mod tests {
             ),
             ("typescript", &["npm", "github-actions", "pre-commit"][..]),
         ] {
-            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let files = render(kind, &variables(&options(kind))).unwrap();
             let Some(dependabot) = files.get(".github/dependabot.yml") else {
                 assert!(ecosystems.is_empty(), "{kind} has no dependabot.yml");
                 continue;
@@ -1474,7 +1440,7 @@ mod tests {
     fn a_new_rust_project_gets_a_lockfile() {
         let root = std::env::temp_dir().join(format!("quickening-lockfile-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let files = render("rust", &test_vars(&options("rust"))).unwrap();
+        let files = render("rust", &variables(&options("rust"))).unwrap();
         write_files(&root, &files).unwrap();
         generate_lockfile(&root, false).unwrap();
         let lock = fs::read_to_string(root.join("Cargo.lock")).unwrap();
@@ -1518,31 +1484,6 @@ mod tests {
         assert_eq!(options.hook.as_deref(), Some("--help"));
         assert!(parse(&args(&["kinds", "extra"])).is_err());
         assert_eq!(parse(&args(&["kinds"])).ok(), Some(Cli::Kinds));
-    }
-
-    #[test]
-    fn dates_are_utc_and_a_clock_before_1970_is_refused() {
-        use std::time::{Duration, UNIX_EPOCH};
-        let at = |seconds: u64| UNIX_EPOCH + Duration::from_secs(seconds);
-        assert_eq!(utc_date(UNIX_EPOCH).unwrap(), "1970-01-01");
-        // 2026-12-13 23:59:59 UTC is still the 13th; one second later is the 14th.
-        assert_eq!(
-            utc_date(at(20_800 * 86_400 + 86_399)).unwrap(),
-            "2026-12-13"
-        );
-        assert_eq!(utc_date(at(20_801 * 86_400)).unwrap(), "2026-12-14");
-
-        let error = utc_date(UNIX_EPOCH - Duration::from_secs(90)).unwrap_err();
-        assert!(
-            matches!(error, Error::ClockBeforeEpoch { seconds: 90 }),
-            "{error:?}"
-        );
-        assert!(error.to_string().contains("Set the system clock"));
-
-        let files = render("base", &test_vars(&options("base"))).unwrap();
-        assert!(
-            files["docs/decisions/0001-record-decisions.md"].contains("**Date:** 2026-12-13\n")
-        );
     }
 
     #[test]
@@ -1610,7 +1551,7 @@ mod tests {
                 &["*.rs diff=rust", "Cargo.lock"][..],
             ),
         ] {
-            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let files = render(kind, &variables(&options(kind))).unwrap();
             let lines: Vec<&str> = files[".gitattributes"].lines().collect();
             for line in present {
                 assert!(lines.contains(line), "{kind}: missing {line}");
@@ -1635,7 +1576,7 @@ mod tests {
         append(&mut empty, "b\n");
         assert_eq!(empty, "b\n");
 
-        let files = render("rust", &test_vars(&options("rust"))).unwrap();
+        let files = render("rust", &variables(&options("rust"))).unwrap();
         assert!(files[".gitignore"].contains("tmp/\n\n# Rust / Cargo\n"));
     }
 
@@ -1692,7 +1633,7 @@ mod tests {
             let Ok(Cli::New(options)) = parse(&args(list)) else {
                 panic!("{list:?} should parse");
             };
-            render("base", &test_vars(&options)).unwrap()["README.md"].clone()
+            render("base", &variables(&options)).unwrap()["README.md"].clone()
         };
 
         let full = readme(&[
@@ -1723,7 +1664,7 @@ mod tests {
 
     #[test]
     fn typescript_projects_use_pnpm_mise_and_pinned_tools() {
-        let files = render("typescript", &test_vars(&options("typescript"))).unwrap();
+        let files = render("typescript", &variables(&options("typescript"))).unwrap();
         let package = &files["package.json"];
         for pin in [
             "\"@types/node\": \"26.6.11\"",
@@ -1758,14 +1699,14 @@ mod tests {
         );
         assert!(!agents.contains("npm ci") && !agents.contains("npm run"));
         for kind in ["base", "rust"] {
-            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let files = render(kind, &variables(&options(kind))).unwrap();
             assert!(!files.contains_key("mise.toml"), "{kind} has no mise.toml");
         }
     }
 
     #[test]
     fn env_example_is_not_ignored() {
-        let files = render("base", &test_vars(&options("base"))).unwrap();
+        let files = render("base", &variables(&options("base"))).unwrap();
         let lines: Vec<&str> = files[".gitignore"].lines().collect();
         let ignore = lines.iter().position(|l| *l == ".env.*").unwrap();
         let keep = lines.iter().position(|l| *l == "!.env.example").unwrap();
@@ -1787,7 +1728,7 @@ mod tests {
         ])) else {
             panic!("--kind web should parse");
         };
-        let files = render("web", &test_vars(&options)).unwrap();
+        let files = render("web", &variables(&options)).unwrap();
         for path in [
             "site/index.html",
             "site/styles.css",
@@ -1845,7 +1786,7 @@ mod tests {
         ])) else {
             panic!("--kind sveltekit should parse");
         };
-        let files = render("sveltekit", &test_vars(&options)).unwrap();
+        let files = render("sveltekit", &variables(&options)).unwrap();
         for path in [
             "package.json",
             "vite.config.ts",
@@ -1901,7 +1842,7 @@ mod tests {
         ])) else {
             panic!("--kind astro should parse");
         };
-        let files = render("astro", &test_vars(&options)).unwrap();
+        let files = render("astro", &variables(&options)).unwrap();
         for path in [
             "package.json",
             "astro.config.mjs",
@@ -1995,10 +1936,10 @@ mod tests {
     #[test]
     fn every_kind_lands_with_merge_commits() {
         for (kind, _) in KINDS {
-            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let files = render(kind, &variables(&options(kind))).unwrap();
             assert!(
                 !files.contains_key(".github/workflows/land.yml"),
-                "{kind}: GitHub lands pull requests, with no workflow (ADR-0022)"
+                "{kind}: GitHub lands pull requests, with no workflow (Muniment's landing.md)"
             );
             for path in ["AGENTS.md", "CONTRIBUTING.md"] {
                 assert!(files[path].contains("merge commit"), "{kind}: {path}");
@@ -2068,7 +2009,7 @@ mod tests {
 
         let mut checked = 0;
         for (kind, _) in KINDS {
-            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let files = render(kind, &variables(&options(kind))).unwrap();
             let Some(workflow) = files.get(".github/workflows/ci.yml") else {
                 continue;
             };
@@ -2112,7 +2053,7 @@ mod tests {
     #[test]
     fn every_kind_with_checks_has_a_ci_workflow_that_runs_them() {
         for (kind, _) in KINDS {
-            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let files = render(kind, &variables(&options(kind))).unwrap();
             let Some(workflow) = files.get(".github/workflows/ci.yml") else {
                 assert_eq!(*kind, "base", "{kind} has no CI workflow");
                 continue;
@@ -2168,7 +2109,7 @@ mod tests {
                 .trim()
                 .strip_prefix("checks: ")
                 .unwrap();
-            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let files = render(kind, &variables(&options(kind))).unwrap();
             assert_eq!(checks, ci_checks(&files).join(" && "), "{kind}");
             tested.push(kind);
         }
@@ -2186,10 +2127,10 @@ mod tests {
     #[test]
     fn prettier_leaves_the_markdown_lint_configuration_parseable_by_rumdl() {
         // Prettier writes a trailing comma in a .jsonc file, which rumdl can't parse:
-        // it then ignores the file without saying so (ADR-0015). Every kind that runs
+        // it then ignores the file without saying so (Muniment's linting-and-formatting.md). Every kind that runs
         // Prettier on the whole project turns trailing commas off for that file.
         for (kind, _) in KINDS {
-            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let files = render(kind, &variables(&options(kind))).unwrap();
             if !files.contains_key("package.json") {
                 continue;
             }
@@ -2208,9 +2149,9 @@ mod tests {
     #[test]
     fn pnpm_refuses_versions_younger_than_dependabots_cooldown() {
         // A version Dependabot would still be waiting on must not install either, so a
-        // template pinned by hand to a too-young release fails templates.yml (ADR-0019).
+        // template pinned by hand to a too-young release fails templates.yml (docs/decisions/template-checks.md).
         for (kind, _) in KINDS {
-            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let files = render(kind, &variables(&options(kind))).unwrap();
             if !files.contains_key("package.json") {
                 continue;
             }
@@ -2243,7 +2184,7 @@ mod tests {
     #[test]
     fn quickenings_markdown_job_installs_the_rumdl_release_its_action_names() {
         // Dependabot moves the action's SHA and version comment, never the `version`
-        // input, so the two must match or the job lints with an older rumdl (ADR-0015).
+        // input, so the two must match or the job lints with an older rumdl (docs/decisions/template-checks.md).
         let workflow = include_str!("../.github/workflows/templates.yml");
         let action = workflow
             .lines()
@@ -2297,7 +2238,7 @@ mod tests {
 
     #[test]
     fn web_checks_run_stylelint_on_the_css() {
-        let files = render("web", &test_vars(&options("web"))).unwrap();
+        let files = render("web", &variables(&options("web"))).unwrap();
         assert!(files["package.json"].contains("stylelint \\\"site/**/*.css\\\""));
         assert!(files[".stylelintrc.json"].contains("stylelint-config-standard"));
         assert!(files["AGENTS.md"].contains("the CSS with stylelint"));
@@ -2305,7 +2246,7 @@ mod tests {
 
     #[test]
     fn commit_types_include_sec() {
-        let files = render("base", &test_vars(&options("base"))).unwrap();
+        let files = render("base", &variables(&options("base"))).unwrap();
         let types = files["AGENTS.md"]
             .lines()
             .find(|line| line.starts_with("- **Types:**"))
@@ -2323,7 +2264,7 @@ mod tests {
     #[test]
     fn every_kind_scans_for_secrets_at_commit_and_push() {
         for (kind, _) in KINDS {
-            let files = render(kind, &test_vars(&options(kind))).unwrap();
+            let files = render(kind, &variables(&options(kind))).unwrap();
             let config = &files[".pre-commit-config.yaml"];
             let rev = config
                 .lines()
@@ -2341,7 +2282,7 @@ mod tests {
             assert!(config.contains("stages: [pre-commit]"), "{kind}");
             assert!(config.contains("stages: [pre-push]"), "{kind}");
             // The push hook scans a range of commits, so it must run even when the range
-            // changes no file: a secret added and then removed leaves none (ADR-0018).
+            // changes no file: a secret added and then removed leaves none (Muniment's secret-scanning.md).
             let push_hook = config
                 .split("- id: gitleaks")
                 .find(|hook| hook.contains("stages: [pre-push]"))
@@ -2367,9 +2308,9 @@ mod tests {
 
     #[test]
     fn every_kind_uses_git_alone() {
-        // git is the only version control tool (ADR-0021).
+        // git is the only version control tool (Muniment's version-control.md).
         for (kind, _) in KINDS {
-            for (path, content) in render(kind, &test_vars(&options(kind))).unwrap() {
+            for (path, content) in render(kind, &variables(&options(kind))).unwrap() {
                 let content = content.to_lowercase();
                 let names_jj = content
                     .split(|c: char| !c.is_ascii_alphanumeric())
@@ -2380,17 +2321,37 @@ mod tests {
     }
 
     #[test]
-    fn civil_dates_are_right() {
-        assert_eq!(civil_date(0), "1970-01-01");
-        assert_eq!(civil_date(11_016), "2000-02-29");
-        assert_eq!(civil_date(20_800), "2026-12-13");
+    fn decisions_are_topic_files_that_link_to_muniment() {
+        // Records are topic files, rewritten in place, in Muniment's format, and the estate's
+        // own records live only in Muniment (Muniment's decision-records.md).
+        let muniment = "https://github.com/vixygrey/muniment/blob/main/docs/decisions/";
+        for (kind, _) in KINDS {
+            let files = render(kind, &variables(&options(kind))).unwrap();
+            let index = &files["docs/decisions/README.md"];
+            assert!(
+                index.contains(&format!("{muniment}decision-records.md")),
+                "{kind}"
+            );
+            assert!(files["AGENTS.md"].contains("rewritten in place"), "{kind}");
+            assert!(
+                files["docs/requirements/_template.md"]
+                    .contains(&format!("{muniment}requirement-areas.md")),
+                "{kind}"
+            );
+            for (path, content) in &files {
+                assert!(
+                    !content.contains("ADR-"),
+                    "{kind}: {path} cites a numbered ADR"
+                );
+            }
+        }
     }
 
     #[test]
     fn writes_into_a_new_directory_and_refuses_a_full_one() {
         let root = std::env::temp_dir().join(format!("quickening-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let vars = test_vars(&options("base"));
+        let vars = variables(&options("base"));
         let files = render("base", &vars).unwrap();
         write_files(&root, &files).unwrap();
         assert!(root.join(".assets/BRAND.md").is_file());

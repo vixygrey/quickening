@@ -1,11 +1,11 @@
 //! What `build.rs` reads from the repository, shared with the tests.
 //!
 //! Every entry in `templates/` is a kind's folder, and each holds a `_kind.md` with the
-//! kind's one-line summary. `base` must exist, and it is always listed first (ADR-0005).
+//! kind's one-line summary. `base` must exist, and it is always listed first (docs/decisions/templates.md).
 //! `templates/_layers/` holds shared layers, never offered as kinds; a kind names the ones
-//! it builds on, in order, in `_layers.md` (ADR-0011).
+//! it builds on, in order, in `_layers.md` (docs/decisions/templates.md).
 //! Quickening's own `rust-toolchain.toml` sets the Rust release new projects start on
-//! (ADR-0006).
+//! (docs/decisions/rust-kind.md).
 
 use std::fs;
 use std::path::{Path, PathBuf};
