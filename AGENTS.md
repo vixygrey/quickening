@@ -190,9 +190,10 @@ Say what the command will do and wait for a yes; approval for one command never 
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
+hedgewitch tend
 ```
 
-Run all three before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.
+Run all four before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.
 The `Markdown` job in `.github/workflows/templates.yml` also lints Quickening's own Markdown with `rumdl check .` ([template-checks](docs/decisions/template-checks.md)); run it too if you change any, with the rumdl release that job names.
 
 - Rust 2024 edition. `rust-toolchain.toml` pins the Rust release the project builds with, and Dependabot moves it to each new stable release. `Cargo.toml`'s `rust-version` is the oldest Rust the project supports; raise it only when the code needs a newer release. New Rust projects start on the release pinned here ([rust-kind](docs/decisions/rust-kind.md)).

@@ -5,9 +5,11 @@ pnpm check
 pnpm lint
 pnpm test
 pnpm build
+hedgewitch tend
 ```
 
-Run all four before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.
+Run all five before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.
+`hedgewitch tend` checks the decision records and requirement areas against Muniment's formats ([ci](https://github.com/vixygrey/muniment/blob/main/docs/decisions/ci.md)); install the Hedgewitch release the workflow names from Hedgewitch's [Releases](https://github.com/vixygrey/hedgewitch/releases) page.
 `pnpm check` runs `svelte-check` on the Svelte and TypeScript, `pnpm lint` runs Prettier, which owns formatting (`pnpm format` fixes it), and ESLint, which catches mistakes the type checker allows, such as an unhandled promise, `pnpm test` runs Vitest, and `pnpm build` writes the static site to `build/`.
 
 - The site builds to static files with `adapter-static`: every page is prerendered, so it needs no server. Server rendering is a per-project decision, with its own decision record.

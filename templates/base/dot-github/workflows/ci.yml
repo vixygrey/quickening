@@ -1,0 +1,48 @@
+# Runs the checks AGENTS.md names on every pull request and every push to main.
+# Actions are pinned to full commit SHAs; Dependabot keeps them current.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{{{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Every branch's history, so the next step can tell the pull request's commits
+          # from main's.
+          fetch-depth: 0
+      # Pull requests land as merge commits, so main's ruleset can't refuse merge commits,
+      # and this refuses them inside a pull request instead (Muniment's landing.md).
+      - name: No merge commits in the pull request
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{{{ github.event.pull_request.base.ref }}
+          HEAD: ${{{{ github.event.pull_request.head.sha }}
+        run: |
+          merges=$(git rev-list --merges "refs/remotes/origin/$BASE_REF..$HEAD")
+          if [ -n "$merges" ]; then
+            echo "These commits in the pull request are merge commits:"
+            printf '%s\n' "$merges" | git log --no-walk --stdin --format='  %h %s'
+            echo "Rebase the branch on origin/$BASE_REF instead of merging it, then push again."
+            exit 1
+          fi
+      # Decision records and requirement areas, checked against Muniment's formats by a
+      # pinned Hedgewitch release (Muniment's ci.md). The base is checked on pull requests.
+      - name: Check decision records and requirement areas with hedgewitch tend
+        uses: vixygrey/hedgewitch@f6351a0302d96efb407145d917e72889d17c8140 # v0.3.0
+        with:
+          base: ${{{{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
