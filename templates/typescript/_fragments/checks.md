@@ -4,9 +4,11 @@
 pnpm typecheck
 pnpm lint
 pnpm test
+hedgewitch tend
 ```
 
-Run all three before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.
+Run all four before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.
+`hedgewitch tend` checks the decision records and requirement areas against Muniment's formats ([ci](https://github.com/vixygrey/muniment/blob/main/docs/decisions/ci.md)); install the Hedgewitch release the workflow names from Hedgewitch's [Releases](https://github.com/vixygrey/hedgewitch/releases) page.
 
 - mise installs Node and pnpm at the major versions in `mise.toml`: run `mise trust && mise install` once after cloning.
 - `strict` stays on in `tsconfig.json`. Never loosen a compiler option to get a change through.

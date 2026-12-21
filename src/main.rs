@@ -584,18 +584,6 @@ fn generate_lockfile(root: &Path, repo_pending: bool) -> Result<(), Error> {
     }
 }
 
-/// Whether `kind` writes a CI workflow (Muniment's ci.md).
-fn has_ci(kind: &str) -> bool {
-    KIND_LAYERS
-        .iter()
-        .filter(|(name, _)| *name == kind)
-        .flat_map(|(_, layers)| layers.iter())
-        .any(|layer| {
-            let path = format!("{layer}/dot-github/workflows/ci.yml");
-            TEMPLATES.iter().any(|(template, _)| *template == path)
-        })
-}
-
 /// The steps left to the user after `quickening new`, in the order to take them.
 fn next_steps(options: &Options) -> Vec<String> {
     let mut notes: Vec<String> = Vec::new();
@@ -647,16 +635,14 @@ fn next_steps(options: &Options) -> Vec<String> {
          (Muniment's landing.md): `gh api -X PATCH repos/{owner}/{repo} \
          -F allow_merge_commit=true -F allow_squash_merge=false -F allow_rebase_merge=false`."
     ));
-    let requirements = if has_ci(&options.kind) {
-        "pull requests, signed commits, and the CI workflow's `Checks` job on a branch that \
-         is up to date with `main` (GitHub offers a check only after it has run once)"
-    } else {
-        "pull requests and signed commits"
-    };
-    notes.push(format!(
-        "Protect `main` with a ruleset (Settings, then Rules) that requires {requirements}, \
-         with no bypass actors. Leave linear history off, because it refuses merge commits."
-    ));
+    // Every kind writes a CI workflow, which at least runs hedgewitch tend (Muniment's ci.md).
+    notes.push(
+        "Protect `main` with a ruleset (Settings, then Rules) that requires pull requests, \
+         signed commits, and the CI workflow's `Checks` job on a branch that is up to date \
+         with `main` (GitHub offers a check only after it has run once), with no bypass \
+         actors. Leave linear history off, because it refuses merge commits."
+            .into(),
+    );
     notes
 }
 
@@ -1391,7 +1377,7 @@ mod tests {
         );
         assert!(files["Cargo.toml"].contains(&format!("rust-version = \"{RUST_VERSION}\"\n")));
         for (kind, ecosystems) in [
-            ("base", &["pre-commit"][..]),
+            ("base", &["github-actions", "pre-commit"][..]),
             (
                 "rust",
                 &["cargo", "rust-toolchain", "github-actions", "pre-commit"][..],
@@ -1921,16 +1907,19 @@ mod tests {
                 && github[3].contains("-F allow_squash_merge=false -F allow_rebase_merge=false")
         );
         assert!(github[4].contains("signed commits") && github[4].contains("no bypass actors"));
-        // `base` has no CI workflow, so there is no `Checks` job to require.
-        assert!(!github[4].contains("`Checks`"));
+        // Every kind has a CI workflow, `base` included, so its `Checks` job is required.
+        assert!(github[4].contains("`Checks` job"), "{}", github[4]);
     }
 
     #[test]
-    fn a_kind_with_ci_asks_for_its_checks_to_be_required() {
-        let steps = next_steps(&options("rust"));
-        let ruleset = steps.last().unwrap();
-        assert!(ruleset.contains("`Checks` job"), "{ruleset}");
-        assert!(has_ci("rust") && has_ci("typescript") && !has_ci("base"));
+    fn every_kind_asks_for_its_checks_to_be_required() {
+        for (kind, _) in KINDS {
+            let files = render(kind, &variables(&options(kind))).unwrap();
+            assert!(files.contains_key(".github/workflows/ci.yml"), "{kind}");
+            let steps = next_steps(&options(kind));
+            let ruleset = steps.last().unwrap();
+            assert!(ruleset.contains("`Checks` job"), "{kind}: {ruleset}");
+        }
     }
 
     #[test]
@@ -2039,26 +2028,42 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
     }
 
-    /// The commands a kind's CI workflow runs after setting up its tools, in order.
+    /// The commands a kind's CI workflow runs after setting up its tools, in order. The
+    /// pinned Hedgewitch Action's step is the command it runs, `hedgewitch tend`.
     fn ci_checks(files: &BTreeMap<String, String>) -> Vec<String> {
         files[".github/workflows/ci.yml"]
             .lines()
-            .filter_map(|line| line.trim().strip_prefix("- run: "))
+            .filter_map(|line| {
+                let line = line.trim();
+                if line.starts_with(HEDGEWITCH_ACTION) {
+                    return Some(TEND);
+                }
+                line.strip_prefix("- run: ")
+            })
             .filter(|run| *run != "rustup toolchain install")
             .filter(|run| *run != "pnpm install --frozen-lockfile")
             .map(str::to_string)
             .collect()
     }
 
+    /// How a workflow names Hedgewitch's Action, before its pinned SHA.
+    const HEDGEWITCH_ACTION: &str = "uses: vixygrey/hedgewitch@";
+    /// The command that Action runs, as AGENTS.md lists it.
+    const TEND: &str = "hedgewitch tend";
+
     #[test]
     fn every_kind_with_checks_has_a_ci_workflow_that_runs_them() {
         for (kind, _) in KINDS {
             let files = render(kind, &variables(&options(kind))).unwrap();
-            let Some(workflow) = files.get(".github/workflows/ci.yml") else {
-                assert_eq!(*kind, "base", "{kind} has no CI workflow");
-                continue;
-            };
+            let workflow = files
+                .get(".github/workflows/ci.yml")
+                .unwrap_or_else(|| panic!("{kind} has no CI workflow"));
             assert!(workflow.contains("group: ci-${{ github.ref }}\n"), "{kind}");
+            assert_eq!(
+                ci_checks(&files).last().map(String::as_str),
+                Some(TEND),
+                "{kind}"
+            );
             assert!(
                 workflow.contains("permissions:\n  contents: read\n"),
                 "{kind}"
@@ -2108,20 +2113,32 @@ mod tests {
                 .unwrap()
                 .trim()
                 .strip_prefix("checks: ")
-                .unwrap();
+                .unwrap()
+                .trim_matches('"');
             let files = render(kind, &variables(&options(kind))).unwrap();
-            assert_eq!(checks, ci_checks(&files).join(" && "), "{kind}");
+            // hedgewitch tend runs through its Action in a step of its own, below.
+            let commands: Vec<String> = ci_checks(&files)
+                .into_iter()
+                .filter(|command| command != TEND)
+                .collect();
+            assert_eq!(checks, commands.join(" && "), "{kind}");
             tested.push(kind);
         }
-        let with_ci: Vec<&str> = KINDS
-            .iter()
-            .map(|(kind, _)| *kind)
-            .filter(|kind| *kind != "base")
-            .collect();
         tested.sort_unstable();
-        let mut expected = with_ci.clone();
+        let mut expected: Vec<&str> = KINDS.iter().map(|(kind, _)| *kind).collect();
         expected.sort_unstable();
-        assert_eq!(tested, expected, "every kind with a CI workflow is tested");
+        assert_eq!(tested, expected, "every kind is tested");
+        // Every generated project is checked by the same Hedgewitch release its workflow pins.
+        let pin = render("base", &variables(&options("base"))).unwrap()[".github/workflows/ci.yml"]
+            .lines()
+            .map(str::trim)
+            .find(|line| line.starts_with(HEDGEWITCH_ACTION))
+            .unwrap()
+            .to_string();
+        assert!(
+            workflow.lines().any(|line| line.trim() == pin),
+            "templates.yml doesn't run {pin}"
+        );
     }
 
     #[test]
