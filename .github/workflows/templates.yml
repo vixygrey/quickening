@@ -62,7 +62,7 @@ jobs:
         run: ${{ matrix.checks }}
       # The step every kind's CI workflow ends with, at the same pin.
       - name: Check the project's decision records and requirement areas with hedgewitch tend
-        uses: vixygrey/hedgewitch@41758709eea31f9d0e9cf3f355d69e60810f9b4c # v0.4.1
+        uses: vixygrey/hedgewitch@5705966be19afe39f4d010b7019aa8952e240ace # v0.5.0
         with:
           directory: generated/${{ matrix.kind }}
 
