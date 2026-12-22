@@ -1,6 +1,5 @@
 ---
 status: accepted
-date: 2026-12-18
 area: templates
 scope: repo
 ---
@@ -33,7 +32,7 @@ Quickening's templates are plain files embedded when it is built, layered from `
 
 ## History
 
-- 2026-12-13: embedded layered files ([ADR-0002](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0002-template-layout.md)).
+- 2026-12-13: first recorded, from [ADR-0002](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0002-template-layout.md), with embedded layered files (#85).
 - 2026-12-13: kinds read from their folders, and `{{{{` ([ADR-0005](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0005-template-layout.md), [quickening#2](https://github.com/vixygrey/quickening/issues/2)).
 - 2026-12-13: shared layers ([ADR-0011](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0011-shared-layers.md), [quickening#35](https://github.com/vixygrey/quickening/issues/35)).
 - 2026-12-18: consolidated into this topic file (#85).

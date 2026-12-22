@@ -1,6 +1,5 @@
 ---
 status: accepted
-date: 2026-12-18
 area: templates
 scope: repo
 ---
@@ -30,7 +29,7 @@ A new Rust project starts on Quickening's own pinned Rust release, with a `Cargo
 
 ## History
 
-- 2026-12-13: start on Quickening's pin ([ADR-0006](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0006-rust-toolchain-pin.md), [quickening#3](https://github.com/vixygrey/quickening/issues/3)).
+- 2026-12-13: first recorded, from [ADR-0006](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0006-rust-toolchain-pin.md), starting on Quickening's pin (#3).
 - 2026-12-13: `Cargo.lock` from Cargo, offline ([ADR-0007](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0007-rust-lockfile.md), [quickening#4](https://github.com/vixygrey/quickening/issues/4)).
 - 2026-12-18: consolidated into this topic file; pinning itself is Muniment's [toolchains](https://github.com/vixygrey/muniment/blob/main/docs/decisions/toolchains.md) (#85).
 - 2026-12-18: the one-sentence decision becomes a decision paragraph (#104); [the old text](https://github.com/vixygrey/quickening/blob/be470b9f12a127c53dcfa06d23564e0d18b2e604/docs/decisions/rust-kind.md).

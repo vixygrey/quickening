@@ -8,8 +8,8 @@ People should start with the [README](README.md), [CONTRIBUTING.md](CONTRIBUTING
 Quickening is a Rust command-line tool that scaffolds new projects for the estate.
 It writes a general AGENTS.md, a starter brand guide, decision records, issue and pull request templates, and editor and git configuration, for every kind in `templates/`: language-agnostic, Rust, and Node projects, including static sites. `quickening kinds` lists them.
 
-**Current status: working, unreleased.**
-`quickening new` scaffolds every kind in `templates/`, and the tests cover every kind.
+**Current status: working.**
+No release yet. `quickening new` scaffolds every kind in `templates/`, and the tests cover every kind.
 Nothing is published to crates.io or Homebrew yet.
 CI runs the Rust checks below, and generates a project of every kind and runs that kind's checks and lints its Markdown ([template-checks](docs/decisions/template-checks.md)).
 
