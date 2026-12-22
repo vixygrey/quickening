@@ -1,6 +1,5 @@
 ---
 status: accepted
-date: 2026-12-18
 area: templates
 scope: repo
 ---
@@ -28,7 +27,7 @@ Every Node kind shares one `node` layer for its setup, and creating a project in
 
 ## History
 
-- 2026-12-13: the TypeScript kind's toolchain and install ([ADR-0010](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0010-typescript-toolchain.md), [quickening#11](https://github.com/vixygrey/quickening/issues/11)).
+- 2026-12-13: first recorded, from [ADR-0010](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0010-typescript-toolchain.md), with the TypeScript kind's toolchain and install (#11).
 - 2026-12-13: the shared `node` layer ([ADR-0011](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0011-shared-layers.md), [quickening#35](https://github.com/vixygrey/quickening/issues/35)).
 - 2026-12-14: TypeScript held at 6 for the templates ([ADR-0014](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0014-linting-and-formatting.md), [quickening#54](https://github.com/vixygrey/quickening/issues/54)).
 - 2026-12-18: consolidated into this topic file; the toolchain itself is Muniment's [toolchains](https://github.com/vixygrey/muniment/blob/main/docs/decisions/toolchains.md) (#85).

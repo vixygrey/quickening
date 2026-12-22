@@ -12,6 +12,8 @@
 
 </div>
 
+> **Status: working.** No release yet; `quickening new` scaffolds every kind in `templates/`.
+
 ---
 
 "Quickening" is an old word for the first stirring of new life.

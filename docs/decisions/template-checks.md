@@ -1,6 +1,5 @@
 ---
 status: accepted
-date: 2026-12-18
 area: ci
 scope: repo
 ---
@@ -32,7 +31,7 @@ Quickening's CI generates a project of every kind, runs that kind's own checks, 
 
 ## History
 
-- 2026-12-13: CI proves each kind ([ADR-0012](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0012-ci-workflows.md), [quickening#45](https://github.com/vixygrey/quickening/issues/45)).
+- 2026-12-13: first recorded, from [ADR-0012](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0012-ci-workflows.md), with CI proving each kind (#45).
 - 2026-12-14: the `Markdown` job ([ADR-0015](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0015-markdown-lint.md), [quickening#60](https://github.com/vixygrey/quickening/issues/60)).
 - 2026-12-14: Quickening lints its own Markdown ([ADR-0016](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0016-lint-own-markdown.md), [quickening#62](https://github.com/vixygrey/quickening/issues/62)).
 - 2026-12-14: too-young template versions fail ([ADR-0019](https://github.com/vixygrey/quickening/blob/97f7f0d3c5fc98cc52d815c4bd036f107e98af78/docs/decisions/0019-minimum-release-age.md), [quickening#69](https://github.com/vixygrey/quickening/issues/69)).
