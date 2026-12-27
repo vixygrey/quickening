@@ -12,7 +12,7 @@
 
 </div>
 
-> **Status: working.** No release yet; `quickening new` scaffolds every kind in `templates/`.
+> **Status: working.** No release yet, so nothing is on crates.io or Homebrew; `quickening new` scaffolds every kind in `templates/`, and CI checks a generated project of every kind.
 
 ---
 
