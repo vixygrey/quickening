@@ -841,7 +841,7 @@ mod tests {
             ".assets/BRAND.md",
             "docs/decisions/README.md",
             "docs/decisions/_template.md",
-            "docs/requirements/_template.md",
+            "docs/specs/_template.md",
             ".gitignore",
             ".editorconfig",
             ".gitattributes",
@@ -1246,7 +1246,7 @@ mod tests {
                 "README.md",
                 "docs/decisions/README.md",
                 "docs/decisions/_template.md",
-                "docs/requirements/_template.md",
+                "docs/specs/_template.md",
                 "eslint.config.js",
                 "mise.toml",
                 "package.json",
@@ -2359,8 +2359,8 @@ mod tests {
             );
             assert!(files["AGENTS.md"].contains("rewritten in place"), "{kind}");
             assert!(
-                files["docs/requirements/_template.md"]
-                    .contains(&format!("{muniment}requirement-areas.md")),
+                files["docs/specs/_template.md"]
+                    .contains(&format!("{muniment}specs.md")),
                 "{kind}"
             );
             for (path, content) in &files {
