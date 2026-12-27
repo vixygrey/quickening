@@ -1930,11 +1930,12 @@ mod tests {
                 !files.contains_key(".github/workflows/land.yml"),
                 "{kind}: GitHub lands pull requests, with no workflow (Muniment's landing.md)"
             );
+            // AGENTS.md leaves landing to CONTRIBUTING.md, which has the rules.
+            assert!(files["CONTRIBUTING.md"].contains("merge commit"), "{kind}");
             for path in ["AGENTS.md", "CONTRIBUTING.md"] {
-                assert!(files[path].contains("merge commit"), "{kind}: {path}");
                 assert!(!files[path].contains("`Land`"), "{kind}: {path}");
             }
-            assert!(files["AGENTS.md"].contains("git bisect --first-parent"));
+            assert!(files["CONTRIBUTING.md"].contains("git bisect --first-parent"));
         }
     }
 
@@ -2264,7 +2265,7 @@ mod tests {
     #[test]
     fn commit_types_include_sec() {
         let files = render("base", &variables(&options("base"))).unwrap();
-        let types = files["AGENTS.md"]
+        let types = files["CONTRIBUTING.md"]
             .lines()
             .find(|line| line.starts_with("- **Types:**"))
             .unwrap();
@@ -2316,7 +2317,7 @@ mod tests {
                 "{kind}"
             );
             assert!(
-                files["AGENTS.md"]
+                files["CONTRIBUTING.md"]
                     .contains("pre-commit install --hook-type pre-commit --hook-type pre-push"),
                 "{kind}"
             );
@@ -2359,8 +2360,7 @@ mod tests {
             );
             assert!(files["AGENTS.md"].contains("rewritten in place"), "{kind}");
             assert!(
-                files["docs/specs/_template.md"]
-                    .contains(&format!("{muniment}specs.md")),
+                files["docs/specs/_template.md"].contains(&format!("{muniment}specs.md")),
                 "{kind}"
             );
             for (path, content) in &files {
