@@ -2272,10 +2272,10 @@ mod tests {
         for kind in ["`feat`", "`fix`", "`perf`", "`revert`", "`sec`"] {
             assert!(types.contains(kind), "{types}");
         }
-        let own = include_str!("../AGENTS.md");
+        let own = include_str!("../CONTRIBUTING.md");
         assert!(
             own.lines().any(|line| line == types),
-            "Quickening's own AGENTS.md lists the same types"
+            "Quickening's own CONTRIBUTING.md lists the same types"
         );
     }
 
