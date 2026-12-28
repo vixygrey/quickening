@@ -4,7 +4,7 @@
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
-hedgewitch tend
+cargo test --workspace --locked -- --list | hedgewitch tend --tests -
 ```
 
 Run all four before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.

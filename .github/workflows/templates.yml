@@ -26,16 +26,22 @@ jobs:
           # base runs no commands of its own; hedgewitch tend below is its whole check.
           - kind: base
             checks: ""
+            list: ""
           - kind: rust
             checks: cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked
+            list: cargo test --workspace --locked -- --list
           - kind: typescript
             checks: pnpm typecheck && pnpm lint && pnpm test
+            list: ""
           - kind: web
             checks: pnpm check
+            list: ""
           - kind: sveltekit
             checks: pnpm check && pnpm lint && pnpm test && pnpm build
+            list: pnpm exec vitest list
           - kind: astro
             checks: pnpm check && pnpm lint && pnpm test && pnpm build
+            list: pnpm exec vitest list
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,11 +66,16 @@ jobs:
         if: matrix.checks != ''
         working-directory: generated/${{ matrix.kind }}
         run: ${{ matrix.checks }}
+      - name: List the tests, as the kind's CI workflow does
+        if: matrix.list != ''
+        working-directory: generated/${{ matrix.kind }}
+        run: ${{ matrix.list }} > "$RUNNER_TEMP/tests.txt"
       # The step every kind's CI workflow ends with, at the same pin.
       - name: Check the project's decision records and specs with hedgewitch tend
         uses: vixygrey/hedgewitch@5705966be19afe39f4d010b7019aa8952e240ace # v0.5.0
         with:
           directory: generated/${{ matrix.kind }}
+          tests: ${{ matrix.list != '' && format('{0}/tests.txt', runner.temp) || '' }}
 
   markdown:
     name: Markdown
