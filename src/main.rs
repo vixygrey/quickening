@@ -376,6 +376,8 @@ fn append(file: &mut String, addition: &str) {
 /// `{{{{` is a literal `{{`. `{{fragment:<key>}}` is replaced by that fragment, filled the
 /// same way except that a fragment can't contain another fragment. `{{<key>}}` is replaced
 /// by that variable. Filled text is never scanned again, so a value can't form a marker.
+/// A fragment that is empty and stands alone on its line removes the line, so a kind can
+/// leave out a line another kind fills.
 /// Any other `{{`, including one with no closing `}}`, is returned as the error.
 fn fill(
     content: &str,
@@ -401,7 +403,16 @@ fn fill(
             .strip_prefix("fragment:")
             .and_then(|name| fragments.get(name))
         {
-            out.push_str(&fill(fragment, &BTreeMap::new(), vars)?);
+            let filled = fill(fragment, &BTreeMap::new(), vars)?;
+            let after = &rest[end + 2..];
+            if filled.is_empty()
+                && (out.is_empty() || out.ends_with('\n'))
+                && let Some(next) = after.strip_prefix('\n')
+            {
+                rest = next;
+                continue;
+            }
+            out.push_str(&filled);
         } else if let Some(value) = vars.get(key) {
             out.push_str(value);
         } else {
@@ -1132,6 +1143,7 @@ mod tests {
                 "hi {{name}}, ${{{{ x }}".to_string(),
             ),
             ("nested".to_string(), "{{fragment:greeting}}".to_string()),
+            ("empty".to_string(), String::new()),
         ]
         .into();
         let fill = |text: &str| fill(text, &fragments, &vars);
@@ -1148,6 +1160,11 @@ mod tests {
             "hi sample, ${{ x }}"
         );
         assert_eq!(fill("no markers").unwrap(), "no markers");
+        // An empty fragment alone on its line takes the line with it, and only then.
+        assert_eq!(fill("a\n{{fragment:empty}}\nb").unwrap(), "a\nb");
+        assert_eq!(fill("{{fragment:empty}}\nb").unwrap(), "b");
+        assert_eq!(fill("a {{fragment:empty}}\nb").unwrap(), "a \nb");
+        assert_eq!(fill("a\n{{fragment:empty}} b").unwrap(), "a\n b");
 
         assert_eq!(fill("a {{nope}} b").unwrap_err(), "{{nope}}");
         assert_eq!(fill("a {{name\nb").unwrap_err(), "{{name");
