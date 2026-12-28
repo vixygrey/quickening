@@ -1665,19 +1665,42 @@ mod tests {
         );
     }
 
+    /// The version `package` (a package.json) pins `name` to, which must be an exact `x.y.z`.
+    /// Tests check that a tool is pinned, not to which version, so Dependabot's bumps pass.
+    fn pinned<'a>(package: &'a str, name: &str) -> &'a str {
+        let key = format!("\"{name}\": \"");
+        let start = package
+            .find(&key)
+            .unwrap_or_else(|| panic!("package.json doesn't list {name}: {package}"))
+            + key.len();
+        let rest = &package[start..];
+        let version = &rest[..rest.find('"').unwrap()];
+        let parts: Vec<&str> = version.split('.').collect();
+        assert!(
+            parts.len() == 3
+                && parts
+                    .iter()
+                    .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit())),
+            "{name} is pinned to {version}, not an exact x.y.z version"
+        );
+        version
+    }
+
     #[test]
     fn typescript_projects_use_pnpm_mise_and_pinned_tools() {
         let files = render("typescript", &variables(&options("typescript"))).unwrap();
         let package = &files["package.json"];
-        for pin in [
-            "\"@types/node\": \"26.6.11\"",
-            "\"typescript\": \"6.0.3\"",
-            "\"eslint\": \"10.16.0\"",
-            "\"typescript-eslint\": \"8.74.0\"",
-            "\"prettier\": \"3.10.2\"",
+        for name in [
+            "@types/node",
+            "typescript",
+            "eslint",
+            "typescript-eslint",
+            "prettier",
         ] {
-            assert!(package.contains(pin), "{package}");
+            pinned(package, name);
         }
+        // typescript-eslint doesn't accept TypeScript 7 yet, so TypeScript stays on 6.x.
+        assert!(pinned(package, "typescript").starts_with("6."), "{package}");
         assert!(
             !package.contains('^') && !package.contains('~'),
             "exact versions only"
@@ -1756,14 +1779,14 @@ mod tests {
         );
         assert!(html.contains("<script type=\"module\" src=\"main.js\"></script>"));
         let package = &files["package.json"];
-        for pin in [
-            "\"html-validate\": \"11.27.0\"",
-            "\"prettier\": \"3.10.2\"",
-            "\"stylelint\": \"18.2.0\"",
-            "\"stylelint-config-standard\": \"41.1.0\"",
-            "\"typescript\": \"7.0.2\"",
+        for name in [
+            "html-validate",
+            "prettier",
+            "stylelint",
+            "stylelint-config-standard",
+            "typescript",
         ] {
-            assert!(package.contains(pin), "{package}");
+            pinned(package, name);
         }
         assert!(files["tsconfig.json"].contains("\"checkJs\": true"));
         assert!(files[".editorconfig"].contains("[*.{html,css}]"));
@@ -1820,15 +1843,15 @@ mod tests {
         assert!(page.contains("<h1>R&amp;D &#123;Lab&#125;</h1>"), "{page}");
         assert!(page.contains("from \"#lib/greeting.ts\""));
         let package = &files["package.json"];
-        for pin in [
-            "\"@sveltejs/kit\": \"3.5.0\"",
-            "\"@sveltejs/adapter-static\": \"4.0.1\"",
-            "\"svelte\": \"5.60.2\"",
-            "\"typescript\": \"6.0.3\"",
-            "\"#lib/*\": \"./src/lib/*\"",
+        for name in [
+            "@sveltejs/kit",
+            "@sveltejs/adapter-static",
+            "svelte",
+            "typescript",
         ] {
-            assert!(package.contains(pin), "{package}");
+            pinned(package, name);
         }
+        assert!(package.contains("\"#lib/*\": \"./src/lib/*\""), "{package}");
         assert!(files[".gitignore"].contains(".svelte-kit/\nbuild/\n"));
         assert!(files["AGENTS.md"].contains("## SvelteKit checks"));
     }
@@ -1870,13 +1893,8 @@ mod tests {
         let page = &files["src/pages/index.astro"];
         assert!(page.contains("<h1>R&amp;D &#123;Lab&#125;</h1>"), "{page}");
         let package = &files["package.json"];
-        for pin in [
-            "\"astro\": \"7.4.14\"",
-            "\"@astrojs/check\": \"0.9.12\"",
-            "\"typescript\": \"6.0.3\"",
-            "\"vitest\": \"5.1.2\"",
-        ] {
-            assert!(package.contains(pin), "{package}");
+        for name in ["astro", "@astrojs/check", "typescript", "vitest"] {
+            pinned(package, name);
         }
         assert!(
             files[".gitignore"].contains(".astro/\n") && files[".gitignore"].contains("dist/\n")
