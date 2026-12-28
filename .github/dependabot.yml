@@ -4,6 +4,10 @@
 #
 # The cooldown means a version is not adopted the day it is published.
 # Security updates ignore the cooldown.
+#
+# Minor and patch updates arrive grouped, one pull request a week for each entry;
+# major updates, Rust releases, and security updates arrive one at a time
+# (Muniment's dependency-updates record).
 version: 2
 updates:
   - package-ecosystem: cargo
@@ -14,6 +18,9 @@ updates:
       default-days: 7
     commit-message:
       prefix: "build(deps)"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
   - package-ecosystem: rust-toolchain
     directory: /
     schedule:
@@ -30,6 +37,9 @@ updates:
       default-days: 7
     commit-message:
       prefix: "ci(deps)"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
   - package-ecosystem: pre-commit
     directory: /
     schedule:
@@ -38,6 +48,9 @@ updates:
       default-days: 7
     commit-message:
       prefix: "build(deps)"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
   # Quickening only: the versions the TypeScript template starts new projects on
   # (docs/decisions/node-kinds.md). Everything above is what Quickening writes for a Rust project.
   - package-ecosystem: npm
@@ -48,6 +61,9 @@ updates:
       default-days: 7
     commit-message:
       prefix: "build(deps)"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
     ignore:
       # typescript-eslint accepts TypeScript >=4.8.4 <6.1.0. Remove this once it
       # accepts TypeScript 7.
@@ -62,6 +78,9 @@ updates:
       default-days: 7
     commit-message:
       prefix: "build(deps)"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
   # Quickening only: the versions the SvelteKit template starts new projects on.
   - package-ecosystem: npm
     directory: /templates/sveltekit
@@ -71,6 +90,9 @@ updates:
       default-days: 7
     commit-message:
       prefix: "build(deps)"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
     ignore:
       # typescript-eslint accepts TypeScript >=4.8.4 <6.1.0, and SvelteKit 3.5 and
       # svelte-check ^6.0.0 || ^7.1.0. Remove this once all three accept TypeScript 7.
@@ -85,6 +107,9 @@ updates:
       default-days: 7
     commit-message:
       prefix: "build(deps)"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
     ignore:
       # @astrojs/check accepts TypeScript ^5.0.0 || ^6.0.0, and typescript-eslint
       # >=4.8.4 <6.1.0. Remove this once both accept TypeScript 7.

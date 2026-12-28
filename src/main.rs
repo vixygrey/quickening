@@ -2256,6 +2256,49 @@ mod tests {
     }
 
     #[test]
+    fn dependabot_groups_minor_and_patch_updates_except_rust_releases() {
+        // Muniment's dependency-updates record: each entry but rust-toolchain groups its
+        // minor and patch updates, so each merge leaves fewer pull requests needing a rebase.
+        let mut configs: Vec<(String, String)> = KINDS
+            .iter()
+            .filter_map(|(kind, _)| {
+                let files = render(kind, &variables(&options(kind))).unwrap();
+                files
+                    .get(".github/dependabot.yml")
+                    .map(|config| (kind.to_string(), config.clone()))
+            })
+            .collect();
+        configs.push((
+            "quickening".into(),
+            include_str!("../.github/dependabot.yml").into(),
+        ));
+        let group = "    groups:\n      minor-and-patch:\n        update-types: [minor, patch]\n";
+        for (name, config) in configs {
+            let entries: Vec<&str> = config.split("  - package-ecosystem: ").skip(1).collect();
+            assert!(!entries.is_empty(), "{name}: no entries");
+            for entry in entries {
+                let ecosystem = entry.lines().next().unwrap();
+                assert!(
+                    entry.contains("    schedule:\n      interval: weekly\n"),
+                    "{name} {ecosystem}: not weekly"
+                );
+                assert!(!entry.contains("dependency-type"), "{name} {ecosystem}");
+                if ecosystem == "rust-toolchain" {
+                    assert!(
+                        !entry.contains("groups:"),
+                        "{name}: Rust releases arrive alone"
+                    );
+                } else {
+                    assert!(
+                        entry.contains(group),
+                        "{name} {ecosystem}: no minor-and-patch group"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn pnpm_refuses_versions_younger_than_dependabots_cooldown() {
         // A version Dependabot would still be waiting on must not install either, so a
         // template pinned by hand to a too-young release fails templates.yml (docs/decisions/template-checks.md).
