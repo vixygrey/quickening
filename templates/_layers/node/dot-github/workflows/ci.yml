@@ -49,4 +49,5 @@ jobs:
       - name: Check decision records and specs with hedgewitch tend
         uses: vixygrey/hedgewitch@5705966be19afe39f4d010b7019aa8952e240ace # v0.5.0
         with:
+{{fragment:ci-tend-tests}}
           base: ${{{{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}

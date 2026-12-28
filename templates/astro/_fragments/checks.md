@@ -5,7 +5,7 @@ pnpm check
 pnpm lint
 pnpm test
 pnpm build
-hedgewitch tend
+pnpm exec vitest list | hedgewitch tend --tests -
 ```
 
 Run all five before every pull request; the CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request and every push to `main`.

@@ -2049,19 +2049,42 @@ mod tests {
     /// The commands a kind's CI workflow runs after setting up its tools, in order. The
     /// pinned Hedgewitch Action's step is the command it runs, `hedgewitch tend`.
     fn ci_checks(files: &BTreeMap<String, String>) -> Vec<String> {
-        files[".github/workflows/ci.yml"]
+        let workflow = &files[".github/workflows/ci.yml"];
+        // With a test list, AGENTS.md pipes the listing command to tend, as the Action reads it.
+        let tend = listing(workflow).map_or_else(
+            || TEND.to_string(),
+            |list| format!("{list} | {TEND} --tests -"),
+        );
+        workflow
             .lines()
             .filter_map(|line| {
                 let line = line.trim();
                 if line.starts_with(HEDGEWITCH_ACTION) {
-                    return Some(TEND);
+                    return Some(tend.clone());
                 }
-                line.strip_prefix("- run: ")
+                line.strip_prefix("- run: ").map(str::to_string)
             })
-            .filter(|run| *run != "rustup toolchain install")
-            .filter(|run| *run != "pnpm install --frozen-lockfile")
-            .map(str::to_string)
+            .filter(|run| run != "rustup toolchain install")
+            .filter(|run| run != "pnpm install --frozen-lockfile")
             .collect()
+    }
+
+    /// The step a kind's workflow lists its tests in, for the Action's `tests` input.
+    const LIST_STEP: &str = "- name: List the tests, for anchored specs";
+    /// Where that step writes the list.
+    const LIST_FILE: &str = r#" > "$RUNNER_TEMP/tests.txt""#;
+    /// The Action's input that reads it.
+    const TESTS_INPUT: &str = "tests: ${{ runner.temp }}/tests.txt";
+
+    /// The command a workflow lists its tests with, if it has a listing step.
+    fn listing(workflow: &str) -> Option<String> {
+        let mut lines = workflow.lines().map(str::trim);
+        lines.find(|line| *line == LIST_STEP)?;
+        let run = lines.next()?.strip_prefix("run: ")?;
+        let command = run
+            .strip_suffix(LIST_FILE)
+            .unwrap_or_else(|| panic!("`{run}` doesn't write the test list to{LIST_FILE}"));
+        Some(command.to_string())
     }
 
     /// How a workflow names Hedgewitch's Action, before its pinned SHA.
@@ -2077,11 +2100,21 @@ mod tests {
                 .get(".github/workflows/ci.yml")
                 .unwrap_or_else(|| panic!("{kind} has no CI workflow"));
             assert!(workflow.contains("group: ci-${{ github.ref }}\n"), "{kind}");
+            let last = ci_checks(&files).pop().unwrap_or_default();
+            assert!(
+                last == TEND || last.ends_with(&format!("| {TEND} --tests -")),
+                "{kind}: {last}"
+            );
+            // The Action reads a test list exactly when the workflow writes one, before it.
+            let listed_at = workflow.find(LIST_STEP);
             assert_eq!(
-                ci_checks(&files).last().map(String::as_str),
-                Some(TEND),
+                workflow.contains(TESTS_INPUT),
+                listed_at.is_some(),
                 "{kind}"
             );
+            if let Some(at) = listed_at {
+                assert!(at < workflow.find(HEDGEWITCH_ACTION).unwrap(), "{kind}");
+            }
             assert!(
                 workflow.contains("permissions:\n  contents: read\n"),
                 "{kind}"
@@ -2118,6 +2151,20 @@ mod tests {
     }
 
     #[test]
+    fn a_kind_lists_its_tests_exactly_when_its_test_runner_can() {
+        for (kind, _) in KINDS {
+            let files = render(kind, &variables(&options(kind))).unwrap();
+            // Rust's harness and Vitest list their tests; Node's runner can't.
+            let can_list = files.contains_key("Cargo.toml")
+                || files
+                    .get("package.json")
+                    .is_some_and(|package| package.contains("\"vitest\""));
+            let lists = listing(&files[".github/workflows/ci.yml"]).is_some();
+            assert_eq!(lists, can_list, "{kind}");
+        }
+    }
+
+    #[test]
     fn quickenings_templates_workflow_runs_every_kinds_checks() {
         let workflow = include_str!("../.github/workflows/templates.yml");
         let mut tested = Vec::new();
@@ -2133,13 +2180,22 @@ mod tests {
                 .strip_prefix("checks: ")
                 .unwrap()
                 .trim_matches('"');
+            let list = lines
+                .next()
+                .unwrap()
+                .trim()
+                .strip_prefix("list: ")
+                .unwrap()
+                .trim_matches('"');
             let files = render(kind, &variables(&options(kind))).unwrap();
             // hedgewitch tend runs through its Action in a step of its own, below.
             let commands: Vec<String> = ci_checks(&files)
                 .into_iter()
-                .filter(|command| command != TEND)
+                .filter(|command| !command.contains(TEND))
                 .collect();
             assert_eq!(checks, commands.join(" && "), "{kind}");
+            let listed = listing(&files[".github/workflows/ci.yml"]).unwrap_or_default();
+            assert_eq!(list, listed, "{kind}");
             tested.push(kind);
         }
         tested.sort_unstable();
