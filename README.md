@@ -2,7 +2,7 @@
 <!-- MD033 and MD041 are off: the masthead and title are centered with HTML, which Markdown can't do, so the file starts with a <div>, not a heading. -->
 <div align="center">
 
-<!-- masthead: painted by Gildframe once it can hold a brush -->
+<img src=".assets/quickening-masthead.png" alt="Quickening, the nursery: a masthead Gildframe drew, with an arched window in pale line-work, a crescent moon in its upper pane, over a dark sill where a seedling with two green leaves grows in a clay pot beside a fallen petal, in a deep sage-green night sky, petals drifting, and the tagline: Every room on the estate begins as a seedling." width="100%" />
 
 # 🌱 Quickening
 

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-labelledby="title">
+<!-- Drawn by gildframe frame with the `quickening` motif, the `estate` palette and seed 15014812999575162473. -->
+<title id="title">Quickening, the nursery</title>
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F2423"/><stop offset="1" stop-color="#41504A"/></linearGradient>
+<radialGradient id="moon" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#F8F8F2"/><stop offset=".7" stop-color="#F8F8F2"/><stop offset="1" stop-color="#F8F8F2" stop-opacity="0"/></radialGradient>
+<path id="petal" d="M0 -10 C7 -10 10 -3 0 10 C-10 -3 -7 -10 0 -10 Z" fill="#FFC2EC"/>
+<filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="4"/></filter>
+<filter id="mist" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.004 0.03" numOctaves="3" seed="5766"/><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 -0.75" result="wisps"/><feFlood flood-color="#D5ECDC"/><feComposite in2="wisps" operator="in"/></filter>
+<filter id="grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="5789"/><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.25" result="specks"/><feFlood flood-color="#F8F8F2"/><feComposite in2="specks" operator="in"/></filter>
+<linearGradient id="mist-down" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8F8F2" stop-opacity="0"/><stop offset="1" stop-color="#F8F8F2"/></linearGradient>
+<linearGradient id="mist-across" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F8F8F2" stop-opacity="0"/><stop offset=".3" stop-color="#F8F8F2"/></linearGradient>
+<mask id="mist-fade"><rect x="500.1" y="178" width="699.9" height="90" fill="url(#mist-down)"/></mask>
+<mask id="mist-edge"><rect x="500.1" y="178" width="699.9" height="90" fill="url(#mist-across)"/></mask>
+</defs>
+<rect width="1200" height="300" fill="url(#sky)"/>
+<path d="M0 268 L0 214.2 L24 220.2 L48 228.6 L72 227.6 L96 217.5 L120 207.5 L144 199.8 L168 191.9 L192 198.9 L216 201.9 L240 198.9 L264 198.6 L288 200 L312 198.8 L336 207.1 L360 204.9 L384 214.1 L408 225.7 L432 228.8 L456 224 L480 219.5 L504 208.4 L528 207.7 L552 199.6 L576 201.5 L600 200.6 L624 199.8 L648 201.5 L672 197.5 L696 194.5 L720 194.6 L744 208.4 L768 214.8 L792 222.2 L816 220.2 L840 222.1 L864 219.5 L888 219.9 L912 215.3 L936 213.1 L960 211.1 L984 207.9 L1008 204.2 L1032 189.8 L1056 193.6 L1080 194 L1104 196.8 L1128 204.2 L1152 208 L1176 211.9 L1200 210.5 L1200 268 Z" fill="#161A19" opacity=".28"/>
+<path d="M0 268 L0 238.2 L16 239.8 L32 234.6 L48 235.4 L64 234.2 L80 235.2 L96 236.6 L112 234.9 L128 239.9 L144 242.6 L160 245.9 L176 248.1 L192 252.3 L208 246.3 L224 249.9 L240 247.7 L256 248.4 L272 250.4 L288 245.5 L304 249.1 L320 249.9 L336 250.4 L352 249.6 L368 251.9 L384 248.2 L400 246.4 L416 237 L432 236.4 L448 233.4 L464 234.4 L480 230.1 L496 232.5 L512 235.9 L528 240.5 L544 240.3 L560 245 L576 242.5 L592 245.3 L608 241.2 L624 240.6 L640 241 L656 245.9 L672 243.9 L688 249.8 L704 248.9 L720 253.8 L736 251.7 L752 257 L768 249.7 L784 247.7 L800 247.8 L816 245.1 L832 238.8 L848 237.3 L864 233.6 L880 239.2 L896 240.1 L912 239.3 L928 240.5 L944 237.7 L960 237.6 L976 240.7 L992 240.5 L1008 239.6 L1024 235.3 L1040 238.8 L1056 239.5 L1072 246.6 L1088 246.7 L1104 248.3 L1120 255.5 L1136 257 L1152 255.3 L1168 256.4 L1184 248.3 L1200 248.9 L1200 268 Z" fill="#161A19" opacity=".55"/>
+<rect y="268" width="1200" height="32" fill="#161A19"/>
+<g id="motif-quickening" transform="translate(1000 268) scale(1)">
+<path d="M-76 -14 V-160 A76 56 0 0 1 76 -160 V-14" fill="none" stroke="#F8F8F2" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M0 -14 V-216 M-76 -110 H76" stroke="#F8F8F2" stroke-width="1.6"/>
+<path d="M40 -184 A16 16 0 1 1 40 -152 A20 20 0 0 0 40 -184 Z" fill="#F8F8F2"/>
+<path d="M-96 0 V-14 H96 V0 Z" fill="#161A19" stroke="#F8F8F2" stroke-width="1.5"/>
+<path d="M-20 -48 H20 L14 -14 H-14 Z" fill="#161A19" stroke="#F8F8F2" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="-23" y="-54" width="46" height="7" rx="1.5" fill="#161A19" stroke="#F8F8F2" stroke-width="1.6"/>
+<path d="M0 -54 C-2 -68 2 -78 0 -92" fill="none" stroke="#F8F8F2" stroke-width="2" stroke-linecap="round"/>
+<path d="M0 -84 C-6 -96 -22 -98 -26 -92 C-20 -84 -8 -82 0 -84 Z M0 -90 C6 -102 22 -104 26 -98 C20 -90 8 -88 0 -90 Z" fill="#A8E88F"/>
+<use href="#petal" transform="translate(52 -18) rotate(78) scale(.75)"/>
+</g>
+<g mask="url(#mist-edge)"><rect x="500.1" y="178" width="699.9" height="90" filter="url(#mist)" mask="url(#mist-fade)" opacity=".35"/></g>
+<use href="#petal" transform="translate(859.4 212.8) rotate(244) scale(1.6)" opacity="0.8"/>
+<use href="#petal" transform="translate(755.2 185.6) rotate(272.4) scale(1.3)" opacity="0.8"/>
+<use href="#petal" transform="translate(689 195.9) rotate(342.2) scale(1.5)" opacity="0.9"/>
+<use href="#petal" transform="translate(815.5 81.6) rotate(75.1) scale(1.3)" opacity="0.9"/>
+<use href="#petal" transform="translate(812.2 158.5) rotate(113.9) scale(1.7)" opacity="0.9"/>
+<rect width="1200" height="300" filter="url(#grain)" opacity=".08"/>
+<text x="70" y="135" font-family="Liberation Serif, serif" font-size="76" letter-spacing="2" fill="#F8F8F2">Quickening</text>
+<text x="74" y="178" font-family="Liberation Serif, serif" font-size="24" font-style="italic" letter-spacing="3" fill="#FFC2EC">the nursery</text>
+<line x1="74" y1="198" x2="470.1" y2="198" stroke="#A8E88F" stroke-width="2"/>
+<text x="74" y="232" font-family="Liberation Sans, sans-serif" font-size="19" fill="#D5ECDC">Every room on the estate begins as a seedling.</text>
+</svg>

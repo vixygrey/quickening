@@ -20,12 +20,22 @@ All of them share one palette, one type system, and one voice, set in the estate
 ## Assets
 
 The artwork lives in `.assets/`.
-None of it exists yet.
+[Gildframe](https://github.com/vixygrey/gildframe) draws it with `gildframe frame --motif quickening`.
 
 | File | Size | Use |
 | --- | --- | --- |
 | `quickening-masthead.png` | 2400×600 (4:1, 2× density) | Top of the README |
 | `quickening-social-preview.png` | 1280×640 (2:1) | Repository settings, social preview |
+| `quickening-masthead.svg`, `quickening-social-preview.svg` | Sources | What `frame` draws |
+
+Redraw them, from the repository's root, with:
+
+```sh
+gildframe frame --motif quickening --name Quickening --room "the nursery" --tagline "Every room on the estate begins as a seedling." > .assets/quickening-masthead.svg
+gildframe frame --motif quickening --name Quickening --room "the nursery" --tagline "Every room on the estate begins as a seedling." --png > .assets/quickening-masthead.png
+gildframe frame --size social --motif quickening --name Quickening --room "the nursery" --tagline "Every room on the estate begins as a seedling." > .assets/quickening-social-preview.svg
+gildframe frame --size social --motif quickening --name Quickening --room "the nursery" --tagline "Every room on the estate begins as a seedling." --png > .assets/quickening-social-preview.png
+```
 
 The palette, typography, and layout rules live only in the master guide.
 Don't copy them here, so they can't drift.
