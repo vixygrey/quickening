@@ -40,7 +40,7 @@ Each kind adds its own files:
 | --- | --- |
 | `base` | Nothing: the shared files only |
 | `astro` | An Astro 7 site built to static files, Astro's default: `astro.config.mjs`, one page, and a library module with a Vitest test, checked by `astro check`, Prettier, ESLint, Vitest, and `astro build`, with the same `mise.toml` and Dependabot configuration as `typescript` |
-| `rust` | `Cargo.toml`, `Cargo.lock` (written by Cargo, offline), `src/main.rs`, `rust-toolchain.toml` pinned to the Rust release Quickening itself pins, and a Dependabot configuration that keeps it and the crates current, plus Rust checks in `AGENTS.md` |
+| `rust` | `Cargo.toml`, `Cargo.lock` (written by Cargo, offline), `src/main.rs`, `rust-toolchain.toml` pinned to the Rust release Quickening itself pins, and a Dependabot configuration that keeps it and the crates current, plus Rust checks in `AGENTS.md`, and a release workflow that builds static Linux binaries on every pull request and publishes them from a signed tag on `main` ([rust-releases](docs/decisions/rust-releases.md)) |
 | `sveltekit` | A SvelteKit 3 site built to static files with `adapter-static`: `vite.config.ts`, one prerendered page, and a library module with a Vitest test, checked by `svelte-check`, Prettier, ESLint, Vitest, and `vite build`, with the same `mise.toml` and Dependabot configuration as `typescript` |
 | `typescript` | `package.json` with exact versions (TypeScript 6, `@types/node`, ESLint, typescript-eslint, Prettier), a strict `tsconfig.json` that also suits Node's type stripping, `eslint.config.js` with strict type-checked rules, `src/index.ts`, a `mise.toml` for Node and pnpm, and a Dependabot configuration for pnpm's lockfile, plus checks in `AGENTS.md`: typecheck, lint (Prettier and ESLint), and test |
 | `web` | A no-build static site in `site/` (`index.html`, `styles.css`, and `main.js`, loaded as a module), checked by Prettier, html-validate, stylelint, ESLint, and TypeScript through JSDoc, with the same `mise.toml` and Dependabot configuration as `typescript` |
@@ -73,7 +73,7 @@ quickening new hedgewitch --kind rust \
 With `--audited`, Quickening also drafts `docs/decisions/audited.md` as a proposed record, `docs/data-inventory.md`, `docs/threat-model.md`, and `AI-DECLARATION.md`, the way `hedgewitch tend --adopt audited` does.
 It adds `## AI assistance` to the pull request template and a Requirements affected field to the Grievance form, and a Rust project also gets `deny.toml`, which holds its dependencies to Muniment's licence allow-list, and `publish = false` until its licence is chosen.
 The new project's `hedgewitch tend`, and so its CI, fails until a person finishes the drafts.
-Quickening doesn't write the release workflow that audited releases need yet (#145).
+A Rust project's release workflow also uploads the release evidence Muniment's release-evidence record asks for: JUnit test results, `hedgewitch tend`'s output and matrix, and a CycloneDX SBOM, with an SBOM attestation for each archive.
 
 Quickening refuses to write into a directory that isn't empty, and writes nothing if any template fails to render.
 

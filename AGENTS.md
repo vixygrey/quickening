@@ -20,6 +20,7 @@ CI runs the Rust checks below, and generates a project of every kind and runs th
 | Code under a spec's `paths`, once there are any | The spec in `docs/specs/` |
 | Anything under `templates/`, or how files are rendered | [templates](docs/decisions/templates.md), and [Template rules](#template-rules) below |
 | The Rust kind, or the Node kinds and the `node` layer | [rust-kind](docs/decisions/rust-kind.md), [node-kinds](docs/decisions/node-kinds.md) |
+| The Rust kind's release workflow, `templates/rust/dot-github/workflows/release.yml` | [rust-releases](docs/decisions/rust-releases.md), and Muniment's [releases](https://github.com/vixygrey/muniment/blob/main/docs/decisions/releases.md) and [release-evidence](https://github.com/vixygrey/muniment/blob/main/docs/decisions/release-evidence.md) |
 | `--audited`, or anything under `templates/_profiles/` | [audited-projects](docs/decisions/audited-projects.md), and Muniment's [audited-profile](https://github.com/vixygrey/muniment/blob/main/docs/decisions/audited-profile.md) |
 | Markdown in any template, or `.markdownlint.jsonc` | Muniment's [linting-and-formatting](https://github.com/vixygrey/muniment/blob/main/docs/decisions/linting-and-formatting.md), and [template-checks](docs/decisions/template-checks.md) |
 | Quickening's own Markdown, `.markdownlintignore`, or `templates.yml` | [template-checks](docs/decisions/template-checks.md) |

@@ -10,10 +10,10 @@ Quickening's CI generates a project of every kind, runs that kind's own checks, 
 
 ## Decision
 
-- `templates.yml` generates a project of every kind and runs exactly the commands its AGENTS.md and CI workflow list; tests keep all three in step.
+- `templates.yml` generates a project of every kind, checks its workflows with actionlint, and runs exactly the commands its AGENTS.md and CI workflow list; tests keep all three in step.
 - It also generates every kind with `--audited`, and requires `tend` to fail there on the drafts' placeholders and nothing else ([audited-projects](audited-projects.md)).
 - Its `Markdown` job runs `rumdl check .` on Quickening, then on each generated kind, with and without every brand value given, under its own configuration.
-- rumdl's action is pinned by SHA and names the same release in its `version` input; a test requires them to match.
+- rumdl's action, pinned by SHA, names the same release in its `version` input, which a test checks.
 - `.markdownlintignore` leaves out `templates/`, linted rendered, and `generated/`.
 - Tests keep Quickening's `ci.yml`, `.markdownlint.jsonc`, `.gitattributes` and `.pre-commit-config.yaml` identical to what it writes for a Rust project.
 - pnpm's minimum release age makes `templates.yml` fail on a template version younger than 7 days.
@@ -40,3 +40,4 @@ Quickening's CI generates a project of every kind, runs that kind's own checks, 
 - 2026-12-18: each kind is also linted with every brand value given, after a filled-in room broke MD049 (#88).
 - 2026-12-18: the one-sentence decision becomes a decision paragraph (#104); [the old text](https://github.com/vixygrey/quickening/blob/be470b9f12a127c53dcfa06d23564e0d18b2e604/docs/decisions/template-checks.md).
 - 2026-12-29: every kind is also generated with `--audited`, whose drafts fail `tend` until finished (#113); [the old text](https://github.com/vixygrey/quickening/blob/da8e172c5a4fb1aa02ed7896d4b33d6c7e1ddb4e/docs/decisions/template-checks.md).
+- 2026-12-29: every generated project's workflows are checked with actionlint, because the Rust kind's release workflow runs only on a tag (#145); [the old text](https://github.com/vixygrey/quickening/blob/565efa89ec283de7f0b280b85531eae1f6958036/docs/decisions/template-checks.md).
