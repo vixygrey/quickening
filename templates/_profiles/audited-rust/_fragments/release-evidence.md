@@ -24,7 +24,7 @@
       - name: List the tests, for anchored specs
         run: cargo test --workspace --locked -- --list > "$RUNNER_TEMP/tests.txt"
       - name: Check decision records and specs with hedgewitch tend
-        uses: vixygrey/hedgewitch@5705966be19afe39f4d010b7019aa8952e240ace # v0.5.0
+        uses: vixygrey/hedgewitch@3fca289103616043abb3a4e5683daa3d19090a1b # v0.6.1
         with:
           tests: ${{{{ runner.temp }}/tests.txt
       # The Action above put hedgewitch on PATH, and passed, so these record what it found.

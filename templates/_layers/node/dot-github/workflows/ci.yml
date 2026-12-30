@@ -41,13 +41,13 @@ jobs:
             exit 1
           fi
       - name: Install Node and pnpm at the versions mise.toml names
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: pnpm install --frozen-lockfile
 {{fragment:ci-checks}}
       # Decision records and specs, checked against Muniment's formats by a
       # pinned Hedgewitch release (Muniment's ci.md). The base is checked on pull requests.
       - name: Check decision records and specs with hedgewitch tend
-        uses: vixygrey/hedgewitch@5705966be19afe39f4d010b7019aa8952e240ace # v0.5.0
+        uses: vixygrey/hedgewitch@3fca289103616043abb3a4e5683daa3d19090a1b # v0.6.1
         with:
 {{fragment:ci-tend-tests}}
           base: ${{{{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
