@@ -45,6 +45,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+{{fragment:licence-check}}
       - name: List the tests, for anchored specs
         run: cargo test --workspace --locked -- --list > "$RUNNER_TEMP/tests.txt"
       # Decision records and specs, checked against Muniment's formats by a

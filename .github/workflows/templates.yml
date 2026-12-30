@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   kind:
-    name: Templates (${{ matrix.kind }})
+    name: Templates (${{ matrix.kind }}${{ matrix.audited && ', audited' || '' }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -25,21 +25,53 @@ jobs:
         include:
           # base runs no commands of its own; hedgewitch tend below is its whole check.
           - kind: base
+            audited: false
             checks: ""
             list: ""
           - kind: rust
+            audited: false
             checks: cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked
             list: cargo test --workspace --locked -- --list
           - kind: typescript
+            audited: false
             checks: pnpm typecheck && pnpm lint && pnpm test
             list: ""
           - kind: web
+            audited: false
             checks: pnpm check
             list: ""
           - kind: sveltekit
+            audited: false
             checks: pnpm check && pnpm lint && pnpm test && pnpm build
             list: pnpm exec vitest list
           - kind: astro
+            audited: false
+            checks: pnpm check && pnpm lint && pnpm test && pnpm build
+            list: pnpm exec vitest list
+          # The same kinds with --audited, whose drafts tend fails until they're finished
+          # (docs/decisions/audited-projects.md).
+          - kind: base
+            audited: true
+            checks: ""
+            list: ""
+          - kind: rust
+            audited: true
+            checks: cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked
+            list: cargo test --workspace --locked -- --list
+          - kind: typescript
+            audited: true
+            checks: pnpm typecheck && pnpm lint && pnpm test
+            list: ""
+          - kind: web
+            audited: true
+            checks: pnpm check
+            list: ""
+          - kind: sveltekit
+            audited: true
+            checks: pnpm check && pnpm lint && pnpm test && pnpm build
+            list: pnpm exec vitest list
+          - kind: astro
+            audited: true
             checks: pnpm check && pnpm lint && pnpm test && pnpm build
             list: pnpm exec vitest list
     steps:
@@ -52,7 +84,7 @@ jobs:
         run: cargo build --locked
       # With its own git repository, which hedgewitch tend reads.
       - name: Generate a project of this kind
-        run: target/debug/quickening new sample --kind "${{ matrix.kind }}" --into "generated/${{ matrix.kind }}"
+        run: target/debug/quickening new sample --kind "${{ matrix.kind }}" --into "generated/${{ matrix.kind }}" ${{ matrix.audited && '--audited' || '' }}
       - name: Install Node and pnpm at the versions the project's mise.toml names
         if: matrix.kind != 'rust' && matrix.kind != 'base'
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
@@ -66,16 +98,65 @@ jobs:
         if: matrix.checks != ''
         working-directory: generated/${{ matrix.kind }}
         run: ${{ matrix.checks }}
+      # cargo deny runs through its Action in the kind's workflow, so here too, at the same pin.
+      - name: Check dependencies' licences, as an audited Rust project's CI workflow does
+        if: matrix.audited && matrix.kind == 'rust'
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: generated/rust/Cargo.toml
+          command-arguments: licenses
       - name: List the tests, as the kind's CI workflow does
         if: matrix.list != ''
         working-directory: generated/${{ matrix.kind }}
         run: ${{ matrix.list }} > "$RUNNER_TEMP/tests.txt"
       # The step every kind's CI workflow ends with, at the same pin.
+      # An audited project's drafts fail it, which the next step requires.
       - name: Check the project's decision records and specs with hedgewitch tend
+        continue-on-error: ${{ matrix.audited }}
         uses: vixygrey/hedgewitch@5705966be19afe39f4d010b7019aa8952e240ace # v0.5.0
         with:
           directory: generated/${{ matrix.kind }}
           tests: ${{ matrix.list != '' && format('{0}/tests.txt', runner.temp) || '' }}
+      # tend must fail on each of the four drafts, and on nothing else
+      # (docs/decisions/template-checks.md). The Action above put hedgewitch on PATH.
+      - name: Require tend to fail on the audited drafts alone
+        if: matrix.audited
+        working-directory: generated/${{ matrix.kind }}
+        env:
+          TESTS: ${{ matrix.list != '' && format('{0}/tests.txt', runner.temp) || '' }}
+        run: |
+          args=(tend)
+          if [ -n "$TESTS" ]; then args+=(--tests "$TESTS"); fi
+          status=0
+          hedgewitch "${args[@]}" >"$RUNNER_TEMP/tend.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/tend.txt"
+          if [ "$status" -ne 1 ]; then
+            echo "::error::tend exited $status; the drafts should make it exit 1."
+            exit 1
+          fi
+          drafts=(docs/decisions/audited.md docs/data-inventory.md docs/threat-model.md AI-DECLARATION.md)
+          # Every problem tend prints, without its warnings and notes.
+          grep -E '^[^ ]+:[0-9]+: ' "$RUNNER_TEMP/tend.txt" |
+            grep -Ev '^[^ ]+:[0-9]+: (warning|note): ' >"$RUNNER_TEMP/problems.txt" || true
+          others=$(grep -Fv -e "${drafts[0]}:" -e "${drafts[1]}:" -e "${drafts[2]}:" -e "${drafts[3]}:" "$RUNNER_TEMP/problems.txt" || true)
+          if [ -n "$others" ]; then
+            echo "::error::tend failed on more than the drafts:"
+            echo "$others"
+            exit 1
+          fi
+          for draft in "${drafts[@]}"; do
+            if ! grep -q "^$draft:" "$RUNNER_TEMP/problems.txt"; then
+              echo "::error::tend didn't fail on $draft, which should hold unfinished parts."
+              exit 1
+            fi
+          done
+          # Every problem tend counts is one of the lines read above.
+          count=$(sed -nE 's/^([0-9]+) problems? .*/\1/p' "$RUNNER_TEMP/tend.txt" | tail -n 1)
+          lines=$(wc -l <"$RUNNER_TEMP/problems.txt" | tr -d ' ')
+          if [ "$count" != "$lines" ]; then
+            echo "::error::tend counted $count problems, but printed $lines problem lines."
+            exit 1
+          fi
 
   markdown:
     name: Markdown
@@ -111,5 +192,8 @@ jobs:
               --hook "Every seed is sown in the dark." \
               --description "A sample project, generated so its Markdown can be linted."
             (cd "generated/$kind-filled" && rumdl check --no-cache .)
+            # And with --audited, whose drafts are Markdown too.
+            target/debug/quickening new sample --kind "$kind" --into "generated/$kind-audited" --no-vcs --audited
+            (cd "generated/$kind-audited" && rumdl check --no-cache .)
             echo "::endgroup::"
           done

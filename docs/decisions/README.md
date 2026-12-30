@@ -8,6 +8,7 @@ To add one, copy [_template.md](_template.md) to `<topic>.md`, then run `hedgewi
 
 | Topic | Area | Scope | Status |
 | :--- | :--- | :--- | :--- |
+| [Audited projects](audited-projects.md) | templates | repo | Accepted |
 | [The Node kinds](node-kinds.md) | templates | repo | Accepted |
 | [The Rust kind](rust-kind.md) | templates | repo | Accepted |
 | [Template checks](template-checks.md) | ci | repo | Accepted |

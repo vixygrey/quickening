@@ -66,8 +66,14 @@ quickening new hedgewitch --kind rust \
 | `--repo` | GitHub repository name for links, when it differs from the project name (default `<name>`) |
 | `--into` | Target directory (default `./<name>`) |
 | `--no-vcs` | Don't create a repository (`--no-git` also works). Otherwise the project is a git repository on `main` |
+| `--audited` | Start under Muniment's [audited profile](https://github.com/vixygrey/muniment/blob/main/docs/decisions/audited-profile.md), with its documents drafted for you to finish ([audited-projects](docs/decisions/audited-projects.md)) |
 
 `quickening kinds` lists the kinds.
+
+With `--audited`, Quickening also drafts `docs/decisions/audited.md` as a proposed record, `docs/data-inventory.md`, `docs/threat-model.md`, and `AI-DECLARATION.md`, the way `hedgewitch tend --adopt audited` does.
+It adds `## AI assistance` to the pull request template and a Requirements affected field to the Grievance form, and a Rust project also gets `deny.toml`, which holds its dependencies to Muniment's licence allow-list, and `publish = false` until its licence is chosen.
+The new project's `hedgewitch tend`, and so its CI, fails until a person finishes the drafts.
+Quickening doesn't write the release workflow that audited releases need yet (#145).
 
 Quickening refuses to write into a directory that isn't empty, and writes nothing if any template fails to render.
 

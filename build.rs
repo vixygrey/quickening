@@ -24,6 +24,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
 
     let kinds = layout::kinds(&root)?;
+    // A malformed profile layer stops the build, as a malformed kind does.
+    layout::profile_layers(&root, &kinds)?;
     out.push_str("pub static KINDS: &[(&str, &str)] = &[\n");
     for kind in &kinds {
         writeln!(out, "    ({:?}, {:?}),", kind.name, kind.summary)?;
