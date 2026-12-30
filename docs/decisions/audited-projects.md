@@ -15,7 +15,7 @@ The cost is a new project whose `tend` fails until its drafts are finished.
 - `--audited` writes `docs/decisions/audited.md` as a proposed record, `docs/data-inventory.md`, `docs/threat-model.md`, and `AI-DECLARATION.md`, drafted as `hedgewitch tend --adopt audited` drafts them, with each part a person decides marked as unwritten.
 - It adds `## AI assistance` right after `## Verification` in the pull request template, and a Requirements affected field to the Grievance form.
 - Rust projects also get a `deny.toml` allowing exactly Muniment's [licence allow-list](https://github.com/vixygrey/muniment/blob/main/docs/decisions/licence-policy.md), checked by `cargo deny check licenses` in AGENTS.md's checks and the `Checks` job.
-- The Rust kind's release workflow, and the release evidence it uploads, are #145's.
+- A Rust project's release workflow also uploads the release evidence ([rust-releases](rust-releases.md)).
 
 ## Options considered
 
@@ -31,3 +31,4 @@ The cost is a new project whose `tend` fails until its drafts are finished.
 ## History
 
 - 2026-12-29: first recorded (#113).
+- 2026-12-29: a Rust project's release workflow uploads the release evidence, because the Rust kind now writes one (#145); [the old text](https://github.com/vixygrey/quickening/blob/565efa89ec283de7f0b280b85531eae1f6958036/docs/decisions/audited-projects.md).

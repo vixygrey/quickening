@@ -648,11 +648,15 @@ fn next_steps(options: &Options) -> Vec<String> {
              docs/decisions/audited.md last, which turns the profile on.",
             AUDITED_DRAFTS.join(", ")
         ));
-        notes.push(
-            "Once the profile is on, each release owes Muniment's release evidence, from a \
-             release workflow Quickening doesn't write yet (vixygrey/quickening#145)."
-                .into(),
-        );
+        notes.push(if options.kind == "rust" {
+            "Once the profile is on, each release owes Muniment's release evidence, which \
+             .github/workflows/release.yml builds and uploads when you push a signed tag."
+                .into()
+        } else {
+            "Once the profile is on, each release owes Muniment's release evidence; Quickening \
+             writes no release workflow for this kind, so the project's own must upload it."
+                .into()
+        });
     }
     if [&options.glyph, &options.room, &options.hook]
         .iter()
@@ -976,6 +980,8 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let generated: Vec<_> = files
             .keys()
+            // Quickening publishes no releases of its own yet, so it has no release workflow.
+            .filter(|p| *p != ".github/workflows/release.yml")
             .filter(|p| {
                 p.starts_with(".github/")
                     || *p == ".gitattributes"
@@ -2672,7 +2678,7 @@ mod tests {
 
             let mut added: Vec<&str> = AUDITED_DRAFTS.to_vec();
             if rust {
-                added.push("deny.toml");
+                added.extend([".config/nextest.toml", "deny.toml"]);
             }
             added.sort_unstable();
             let new: Vec<&str> = audited
@@ -2688,7 +2694,12 @@ mod tests {
                 "docs/decisions/README.md",
             ];
             if rust {
-                expected.extend([".github/workflows/ci.yml", "AGENTS.md", "Cargo.toml"]);
+                expected.extend([
+                    ".github/workflows/ci.yml",
+                    ".github/workflows/release.yml",
+                    "AGENTS.md",
+                    "Cargo.toml",
+                ]);
             }
             expected.sort_unstable();
             let changed: Vec<&str> = plain
@@ -2755,6 +2766,16 @@ mod tests {
                     ),
                     plain[".github/workflows/ci.yml"]
                 );
+
+                // The release gains the evidence job, waits for it, and attests the SBOM.
+                let release = &audited[".github/workflows/release.yml"];
+                let without_evidence = without_lines(
+                    &without_lines(release, "  # The release evidence", "  publish:"),
+                    "      # Each archive's SBOM",
+                    "      # The tag's message",
+                )
+                .replace("needs: [build, evidence]", "needs: [build]");
+                assert_eq!(without_evidence, plain[".github/workflows/release.yml"]);
             }
         }
     }
@@ -2805,7 +2826,18 @@ mod tests {
                 .iter()
                 .any(|step| AUDITED_DRAFTS.iter().all(|draft| step.contains(draft)))
         );
-        assert!(steps.iter().any(|step| step.contains("quickening#145")));
+        assert!(
+            steps
+                .iter()
+                .any(|step| step.contains(".github/workflows/release.yml"))
+        );
+        let mut typescript = self::options("typescript");
+        typescript.audited = true;
+        assert!(
+            next_steps(&typescript)
+                .iter()
+                .any(|step| step.contains("writes no release workflow for this kind"))
+        );
         assert!(
             creation_report(&options, Path::new("sample"), &[], &[]).contains("(rust, audited)")
         );
@@ -2864,5 +2896,119 @@ mod tests {
                 .contains("is not a kind")
         );
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A generated workflow's job, from its `  <name>:` line to the next job or the end.
+    fn job<'a>(workflow: &'a str, name: &str) -> &'a str {
+        let start = workflow
+            .find(&format!("\n  {name}:\n"))
+            .unwrap_or_else(|| panic!("no {name} job"));
+        let rest = &workflow[start + 1..];
+        let end = rest[1..]
+            .match_indices("\n  ")
+            .find(|(at, _)| {
+                let line = &rest[at + 4..];
+                !line.starts_with(' ') && !line.starts_with('#')
+            })
+            .map_or(rest.len(), |(at, _)| at + 1);
+        &rest[..end]
+    }
+
+    #[test]
+    fn rust_projects_release_from_a_signed_tag() {
+        for (kind, audited) in variants() {
+            let files = render(kind, audited, &variables(&options(kind))).unwrap();
+            let Some(release) = files.get(".github/workflows/release.yml") else {
+                assert_ne!(kind, "rust");
+                continue;
+            };
+            assert_eq!(kind, "rust", "only Rust projects release binaries");
+            // Pull requests build; only a tag publishes (docs/decisions/rust-releases.md).
+            assert!(release.contains("on:\n  pull_request:\n  push:\n    tags: [\"v*\"]\n"));
+            assert!(release.contains("permissions:\n  contents: read\n"));
+            let publish = job(release, "publish");
+            assert!(publish.contains("    if: startsWith(github.ref, 'refs/tags/v')\n"));
+            for check in [
+                "is a lightweight tag",
+                ".verification.verified",
+                "git merge-base --is-ancestor \"$GITHUB_SHA\" origin/main",
+                "doesn't match Cargo.toml's version",
+            ] {
+                assert!(publish.contains(check), "{check}");
+            }
+            assert!(publish.contains("uses: actions/attest-build-provenance@"));
+            assert!(publish.contains("subject-checksums: dist/SHA256SUMS\n"));
+            // The tag's message is the notes, unchanged (Muniment's releases.md).
+            assert!(publish.contains("--notes-from-tag dist/*\n"));
+            for target in ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"] {
+                assert!(job(release, "build").contains(&format!("- target: {target}\n")));
+            }
+
+            if audited {
+                // The assets and attestations Hedgewitch's walk looks for (Muniment's
+                // release-evidence.md): junit*.xml, tend.txt, matrix.md, *.cdx.json, and an SBOM
+                // attestation for each archive, as well as SHA256SUMS and provenance.
+                let evidence = job(release, "evidence");
+                for asset in [
+                    "evidence/junit.xml",
+                    "evidence/tend.txt",
+                    "evidence/matrix.md",
+                    "sample.cdx.json evidence/",
+                ] {
+                    assert!(evidence.contains(asset), "{asset}");
+                }
+                assert!(publish.contains("needs: [build, evidence]\n"));
+                assert!(publish.contains("uses: actions/attest@"));
+                assert!(publish.contains("sbom-path: dist/sample.cdx.json\n"));
+                assert!(
+                    files[".config/nextest.toml"]
+                        .contains("[profile.ci.junit]\npath = \"junit.xml\"\n")
+                );
+                // The same Hedgewitch release checks the project in CI and for its evidence.
+                let pin = |workflow: &str| {
+                    workflow
+                        .lines()
+                        .map(str::trim)
+                        .find(|line| line.starts_with(HEDGEWITCH_ACTION))
+                        .unwrap()
+                        .to_string()
+                };
+                assert_eq!(pin(evidence), pin(&files[".github/workflows/ci.yml"]));
+            } else {
+                assert!(!release.contains("\n  evidence:\n"));
+                assert!(publish.contains("needs: [build]\n"));
+            }
+        }
+    }
+
+    #[test]
+    fn every_generated_workflow_pins_its_actions() {
+        for (kind, audited) in variants() {
+            let files = render(kind, audited, &variables(&options(kind))).unwrap();
+            for (path, workflow) in files
+                .iter()
+                .filter(|(path, _)| path.starts_with(".github/workflows/"))
+            {
+                for line in workflow
+                    .lines()
+                    .map(str::trim_start)
+                    .filter(|line| line.starts_with("uses:") || line.starts_with("- uses:"))
+                {
+                    let action = line.split("uses:").nth(1).unwrap().trim();
+                    let (_, rest) = action
+                        .split_once('@')
+                        .unwrap_or_else(|| panic!("{kind} {audited} {path}: {line}"));
+                    let sha = rest.split_whitespace().next().unwrap();
+                    assert!(
+                        sha.len() == 40 && sha.chars().all(|c| c.is_ascii_hexdigit()),
+                        "{kind} {audited} {path}: {line} isn't pinned to a full commit SHA"
+                    );
+                    assert!(
+                        rest.contains("# v"),
+                        "{kind} {audited} {path}: {line} doesn't name its version"
+                    );
+                }
+            }
+        }
     }
 }

@@ -85,6 +85,20 @@ jobs:
       # With its own git repository, which hedgewitch tend reads.
       - name: Generate a project of this kind
         run: target/debug/quickening new sample --kind "${{ matrix.kind }}" --into "generated/${{ matrix.kind }}" ${{ matrix.audited && '--audited' || '' }}
+      # Every generated workflow, the release workflow included, which runs only on a tag
+      # (docs/decisions/template-checks.md). actionlint runs ShellCheck on their scripts too.
+      - name: Check the project's workflows with actionlint
+        working-directory: generated/${{ matrix.kind }}
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/$archive"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
       - name: Install Node and pnpm at the versions the project's mise.toml names
         if: matrix.kind != 'rust' && matrix.kind != 'base'
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0

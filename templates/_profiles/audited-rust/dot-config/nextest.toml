@@ -1,0 +1,4 @@
+# The ci profile writes the JUnit XML that the release workflow attaches as evidence
+# (Muniment's release-evidence.md).
+[profile.ci.junit]
+path = "junit.xml"
