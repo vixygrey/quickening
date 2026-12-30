@@ -1,0 +1,10 @@
+[package]
+name = "{{name}}"
+version = "0.0.0"
+edition = "2024"
+# Unpublished until the project chooses its licence, so the licence check leaves
+# this crate out (deny.toml).
+publish = false
+rust-version = "{{rust_version}}"
+
+[dependencies]

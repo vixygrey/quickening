@@ -18,6 +18,20 @@ mod layout;
 // `TEMPLATES`: every template file, as (path under `templates/`, contents).
 include!(concat!(env!("OUT_DIR"), "/templates.rs"));
 
+/// The folder in `templates/` holding the profile layers, and the one profile
+/// (docs/decisions/audited-projects.md); `src/layout.rs` checks the folder's layout as it builds.
+const PROFILES_DIR: &str = "_profiles";
+const AUDITED: &str = "audited";
+
+/// The documents `--audited` drafts for a person to finish, as `hedgewitch tend --adopt
+/// audited` drafts them (docs/decisions/audited-projects.md).
+const AUDITED_DRAFTS: [&str; 4] = [
+    "docs/decisions/audited.md",
+    "docs/data-inventory.md",
+    "docs/threat-model.md",
+    "AI-DECLARATION.md",
+];
+
 const DEFAULT_OWNER: &str = "vixygrey";
 const UNDECIDED: &str = "_to be decided_";
 
@@ -47,6 +61,8 @@ Options for `new`:
   --into <dir>           Where to create the project (default: ./<name>)
   --no-vcs               Don't create a repository (alias: --no-git). Otherwise
                          the project is a git repository
+  --audited              Start under Muniment's audited profile, with its
+                         documents drafted for you to finish
 ";
 
 #[derive(Debug)]
@@ -157,6 +173,8 @@ struct Options {
     repo: Option<String>,
     into: Option<PathBuf>,
     vcs: bool,
+    /// Whether the project starts under Muniment's audited profile (docs/decisions/audited-projects.md).
+    audited: bool,
 }
 
 fn parse(args: &[String]) -> Result<Cli, Error> {
@@ -192,6 +210,7 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
         repo: None,
         into: None,
         vcs: true,
+        audited: false,
     };
 
     let mut rest = args[1..].iter();
@@ -213,6 +232,7 @@ fn parse(args: &[String]) -> Result<Cli, Error> {
             "--repo" => options.repo = Some(value("--repo")?),
             "--into" => options.into = Some(PathBuf::from(value("--into")?)),
             "--no-vcs" | "--no-git" => options.vcs = false,
+            "--audited" => options.audited = true,
             flag if flag.starts_with('-') => {
                 return Err(Error::Usage(format!("Unknown option `{flag}`.")));
             }
@@ -316,17 +336,30 @@ fn output_path(template: &str) -> String {
 }
 
 /// Renders every file for a kind: `base` first, then the shared layers the kind names, then
-/// the kind's own layer on top (docs/decisions/templates.md).
+/// the kind's own layer on top (docs/decisions/templates.md). An audited project adds the
+/// `audited` profile layer, then `audited-<kind>` where it exists (docs/decisions/audited-projects.md).
 ///
 /// Within a layer, `_fragments/<key>.md` fills `{{fragment:<key>}}`, a file ending in
 /// `.append` is added to the end of the same file from an earlier layer, and any other
 /// file is written as is (replacing an earlier layer's file of the same path).
 /// Markers are then filled by [`fill`].
-fn render(kind: &str, vars: &BTreeMap<&str, String>) -> Result<BTreeMap<String, String>, Error> {
-    let layers = KIND_LAYERS
+fn render(
+    kind: &str,
+    audited: bool,
+    vars: &BTreeMap<&str, String>,
+) -> Result<BTreeMap<String, String>, Error> {
+    let mut layers: Vec<String> = KIND_LAYERS
         .iter()
         .find(|(name, _)| *name == kind)
-        .map_or(&[][..], |(_, layers)| *layers);
+        .map_or(&[][..], |(_, layers)| *layers)
+        .iter()
+        .map(|layer| (*layer).to_string())
+        .collect();
+    if audited {
+        // A profile layer that doesn't exist has no files, so it adds nothing.
+        layers.push(format!("{PROFILES_DIR}/{AUDITED}"));
+        layers.push(format!("{PROFILES_DIR}/{AUDITED}-{kind}"));
+    }
 
     let mut files: BTreeMap<String, String> = BTreeMap::new();
     let mut fragments: BTreeMap<String, String> = BTreeMap::new();
@@ -608,6 +641,19 @@ fn next_steps(options: &Options) -> Vec<String> {
                 .into(),
         );
     }
+    if options.audited {
+        notes.push(format!(
+            "Finish the audited profile's drafts, replacing every \"(to be written\" in {}: \
+             `hedgewitch tend`, and so CI, fails until they are done. Accept \
+             docs/decisions/audited.md last, which turns the profile on.",
+            AUDITED_DRAFTS.join(", ")
+        ));
+        notes.push(
+            "Once the profile is on, each release owes Muniment's release evidence, from a \
+             release workflow Quickening doesn't write yet (vixygrey/quickening#145)."
+                .into(),
+        );
+    }
     if [&options.glyph, &options.room, &options.hook]
         .iter()
         .any(|v| v.is_none())
@@ -673,9 +719,10 @@ fn write_output(out: &mut impl Write, text: &str) -> Result<(), Error> {
 /// and the next steps.
 fn creation_report(options: &Options, root: &Path, written: &[&str], notes: &[String]) -> String {
     let mut out = format!(
-        "Created {} ({}) in {}, {} files.\n",
+        "Created {} ({}{}) in {}, {} files.\n",
         options.name,
         options.kind,
+        if options.audited { ", audited" } else { "" },
         root.display(),
         written.len()
     );
@@ -697,7 +744,7 @@ fn creation_report(options: &Options, root: &Path, written: &[&str], notes: &[St
 /// Writes the project and returns what to print about it.
 fn create(options: &Options) -> Result<String, Error> {
     let vars = variables(options);
-    let files = render(&options.kind, &vars)?;
+    let files = render(&options.kind, options.audited, &vars)?;
     let root = options
         .into
         .clone()
@@ -777,6 +824,13 @@ mod tests {
         list.iter().map(|s| s.to_string()).collect()
     }
 
+    /// Every kind, then every kind again with `--audited`.
+    fn variants() -> impl Iterator<Item = (&'static str, bool)> {
+        [false, true]
+            .into_iter()
+            .flat_map(|audited| KINDS.iter().map(move |(kind, _)| (*kind, audited)))
+    }
+
     fn options(kind: &str) -> Options {
         match parse(&args(&[
             "new",
@@ -798,9 +852,9 @@ mod tests {
         // render refuses any marker it can't fill, so rendering every kind is the check.
         // A `{{` can still appear in the output where a template wrote `{{{{`, such as a
         // workflow's `${{ github.ref }}`.
-        for (kind, _) in KINDS {
+        for (kind, audited) in variants() {
             let vars = variables(&options(kind));
-            render(kind, &vars).unwrap_or_else(|e| panic!("{kind}: {e}"));
+            render(kind, audited, &vars).unwrap_or_else(|e| panic!("{kind} {audited}: {e}"));
         }
     }
 
@@ -810,8 +864,8 @@ mod tests {
         // Markdown fails on a file whose first content isn't a level 1 heading (#59).
         // Both skip HTML comments and blank lines before it, as this does. A file that
         // can't start with a heading turns the rule off in one of those comments.
-        for (kind, _) in KINDS {
-            let files = render(kind, &variables(&options(kind))).unwrap();
+        for (kind, audited) in variants() {
+            let files = render(kind, audited, &variables(&options(kind))).unwrap();
             let markdown: Vec<_> = files.iter().filter(|(p, _)| p.ends_with(".md")).collect();
             assert!(!markdown.is_empty(), "{kind}: no Markdown files");
             for (path, text) in markdown {
@@ -845,7 +899,7 @@ mod tests {
     #[test]
     fn base_has_the_shared_files() {
         let vars = variables(&options("base"));
-        let files = render("base", &vars).unwrap();
+        let files = render("base", false, &vars).unwrap();
         for path in [
             "AGENTS.md",
             "CONTRIBUTING.md",
@@ -878,7 +932,7 @@ mod tests {
     #[test]
     fn issue_forms_have_their_name_title_and_label() {
         let vars = variables(&options("base"));
-        let files = render("base", &vars).unwrap();
+        let files = render("base", false, &vars).unwrap();
         for (form, name, label) in [
             ("grievance", "Grievance (bug report)", Some("bug")),
             (
@@ -918,7 +972,7 @@ mod tests {
         let Ok(Cli::New(options)) = parse(&args(&["new", "quickening", "--kind", "rust"])) else {
             panic!("`new quickening --kind rust` should parse");
         };
-        let files = render("rust", &variables(&options)).unwrap();
+        let files = render("rust", false, &variables(&options)).unwrap();
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let generated: Vec<_> = files
             .keys()
@@ -974,7 +1028,7 @@ mod tests {
     #[test]
     fn kinds_layer_on_top_of_base() {
         let vars = variables(&options("rust"));
-        let files = render("rust", &vars).unwrap();
+        let files = render("rust", false, &vars).unwrap();
         assert!(files[".gitignore"].contains(".env") && files[".gitignore"].contains("/target/"));
         assert!(files[".editorconfig"].contains("[*.rs]"));
         assert!(files["AGENTS.md"].contains("## Rust checks"));
@@ -982,7 +1036,7 @@ mod tests {
         assert!(files.contains_key("Cargo.toml") && files.contains_key("src/main.rs"));
 
         let vars = variables(&options("typescript"));
-        let files = render("typescript", &vars).unwrap();
+        let files = render("typescript", false, &vars).unwrap();
         assert!(files[".gitignore"].contains("node_modules/"));
         assert!(
             !files[".gitignore"].contains("cdk"),
@@ -994,7 +1048,7 @@ mod tests {
     #[test]
     fn values_reach_the_brand_guide() {
         let vars = variables(&options("base"));
-        let files = render("base", &vars).unwrap();
+        let files = render("base", false, &vars).unwrap();
         assert!(files[".assets/BRAND.md"].contains("| **Room** | _the nursery_ |"));
         assert!(files[".assets/BRAND.md"].contains("| **Hook** | _to be decided_ |"));
     }
@@ -1004,7 +1058,7 @@ mod tests {
         let Ok(Cli::New(options)) = parse(&args(&["new", "sample"])) else {
             panic!("`new sample` should parse");
         };
-        let brand = &render("base", &variables(&options)).unwrap()[".assets/BRAND.md"];
+        let brand = &render("base", false, &variables(&options)).unwrap()[".assets/BRAND.md"];
         assert!(brand.contains("| **Room** | _to be decided_ |"), "{brand}");
         assert!(
             !brand.contains("*_") && !brand.contains("_*"),
@@ -1024,7 +1078,7 @@ mod tests {
         let mut options = options("base");
         options.owner = "someone".into();
         let vars = variables(&options);
-        let files = render("base", &vars).unwrap();
+        let files = render("base", false, &vars).unwrap();
         let link = "https://github.com/vixygrey/muniment/blob/main/.assets/BRAND.md#theme-rules";
         for path in ["AGENTS.md", ".assets/BRAND.md"] {
             assert!(files[path].contains(link), "{path} doesn't link to {link}");
@@ -1068,7 +1122,7 @@ mod tests {
         };
         let vars = variables(&options);
         assert_eq!(vars["repo"], "sample-mcp");
-        let files = render("base", &vars).unwrap();
+        let files = render("base", false, &vars).unwrap();
         assert!(
             files[".github/ISSUE_TEMPLATE/config.yml"]
                 .contains("https://github.com/vixygrey/sample-mcp/security/advisories/new")
@@ -1096,7 +1150,7 @@ mod tests {
                 let Ok(Cli::New(options)) = parse(&args(&list)) else {
                     panic!("{list:?} should parse");
                 };
-                let files = render(kind, &variables(&options)).unwrap();
+                let files = render(kind, false, &variables(&options)).unwrap();
                 let brand = &files[".assets/BRAND.md"];
                 assert!(
                     brand.starts_with(&format!("# {display} brand guide\n")),
@@ -1238,7 +1292,7 @@ mod tests {
         assert_eq!(layers("typescript"), ["base", "_layers/node", "typescript"]);
 
         // The node layer's files reach a TypeScript project, with nothing of its own left out.
-        let files = render("typescript", &variables(&options("typescript"))).unwrap();
+        let files = render("typescript", false, &variables(&options("typescript"))).unwrap();
         let names: Vec<&str> = files.keys().map(String::as_str).collect();
         assert_eq!(
             names,
@@ -1388,7 +1442,7 @@ mod tests {
             layout::pinned_release(include_str!("../rust-toolchain.toml")).unwrap(),
             (RUST_TOOLCHAIN.to_string(), RUST_VERSION.to_string())
         );
-        let files = render("rust", &variables(&options("rust"))).unwrap();
+        let files = render("rust", false, &variables(&options("rust"))).unwrap();
         assert!(
             files["rust-toolchain.toml"].contains(&format!("channel = \"{RUST_TOOLCHAIN}\"\n"))
         );
@@ -1401,7 +1455,7 @@ mod tests {
             ),
             ("typescript", &["npm", "github-actions", "pre-commit"][..]),
         ] {
-            let files = render(kind, &variables(&options(kind))).unwrap();
+            let files = render(kind, false, &variables(&options(kind))).unwrap();
             let Some(dependabot) = files.get(".github/dependabot.yml") else {
                 assert!(ecosystems.is_empty(), "{kind} has no dependabot.yml");
                 continue;
@@ -1443,7 +1497,7 @@ mod tests {
     fn a_new_rust_project_gets_a_lockfile() {
         let root = std::env::temp_dir().join(format!("quickening-lockfile-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let files = render("rust", &variables(&options("rust"))).unwrap();
+        let files = render("rust", false, &variables(&options("rust"))).unwrap();
         write_files(&root, &files).unwrap();
         generate_lockfile(&root, false).unwrap();
         let lock = fs::read_to_string(root.join("Cargo.lock")).unwrap();
@@ -1554,7 +1608,7 @@ mod tests {
                 &["*.rs diff=rust", "Cargo.lock"][..],
             ),
         ] {
-            let files = render(kind, &variables(&options(kind))).unwrap();
+            let files = render(kind, false, &variables(&options(kind))).unwrap();
             let lines: Vec<&str> = files[".gitattributes"].lines().collect();
             for line in present {
                 assert!(lines.contains(line), "{kind}: missing {line}");
@@ -1579,7 +1633,7 @@ mod tests {
         append(&mut empty, "b\n");
         assert_eq!(empty, "b\n");
 
-        let files = render("rust", &variables(&options("rust"))).unwrap();
+        let files = render("rust", false, &variables(&options("rust"))).unwrap();
         assert!(files[".gitignore"].contains("tmp/\n\n# Rust / Cargo\n"));
     }
 
@@ -1636,7 +1690,7 @@ mod tests {
             let Ok(Cli::New(options)) = parse(&args(list)) else {
                 panic!("{list:?} should parse");
             };
-            render("base", &variables(&options)).unwrap()["README.md"].clone()
+            render("base", false, &variables(&options)).unwrap()["README.md"].clone()
         };
 
         let full = readme(&[
@@ -1688,7 +1742,7 @@ mod tests {
 
     #[test]
     fn typescript_projects_use_pnpm_mise_and_pinned_tools() {
-        let files = render("typescript", &variables(&options("typescript"))).unwrap();
+        let files = render("typescript", false, &variables(&options("typescript"))).unwrap();
         let package = &files["package.json"];
         for name in [
             "@types/node",
@@ -1725,14 +1779,14 @@ mod tests {
         );
         assert!(!agents.contains("npm ci") && !agents.contains("npm run"));
         for kind in ["base", "rust"] {
-            let files = render(kind, &variables(&options(kind))).unwrap();
+            let files = render(kind, false, &variables(&options(kind))).unwrap();
             assert!(!files.contains_key("mise.toml"), "{kind} has no mise.toml");
         }
     }
 
     #[test]
     fn env_example_is_not_ignored() {
-        let files = render("base", &variables(&options("base"))).unwrap();
+        let files = render("base", false, &variables(&options("base"))).unwrap();
         let lines: Vec<&str> = files[".gitignore"].lines().collect();
         let ignore = lines.iter().position(|l| *l == ".env.*").unwrap();
         let keep = lines.iter().position(|l| *l == "!.env.example").unwrap();
@@ -1754,7 +1808,7 @@ mod tests {
         ])) else {
             panic!("--kind web should parse");
         };
-        let files = render("web", &variables(&options)).unwrap();
+        let files = render("web", false, &variables(&options)).unwrap();
         for path in [
             "site/index.html",
             "site/styles.css",
@@ -1812,7 +1866,7 @@ mod tests {
         ])) else {
             panic!("--kind sveltekit should parse");
         };
-        let files = render("sveltekit", &variables(&options)).unwrap();
+        let files = render("sveltekit", false, &variables(&options)).unwrap();
         for path in [
             "package.json",
             "vite.config.ts",
@@ -1868,7 +1922,7 @@ mod tests {
         ])) else {
             panic!("--kind astro should parse");
         };
-        let files = render("astro", &variables(&options)).unwrap();
+        let files = render("astro", false, &variables(&options)).unwrap();
         for path in [
             "package.json",
             "astro.config.mjs",
@@ -1949,7 +2003,7 @@ mod tests {
     #[test]
     fn every_kind_asks_for_its_checks_to_be_required() {
         for (kind, _) in KINDS {
-            let files = render(kind, &variables(&options(kind))).unwrap();
+            let files = render(kind, false, &variables(&options(kind))).unwrap();
             assert!(files.contains_key(".github/workflows/ci.yml"), "{kind}");
             let steps = next_steps(&options(kind));
             let ruleset = steps.last().unwrap();
@@ -1960,7 +2014,7 @@ mod tests {
     #[test]
     fn every_kind_lands_with_merge_commits() {
         for (kind, _) in KINDS {
-            let files = render(kind, &variables(&options(kind))).unwrap();
+            let files = render(kind, false, &variables(&options(kind))).unwrap();
             assert!(
                 !files.contains_key(".github/workflows/land.yml"),
                 "{kind}: GitHub lands pull requests, with no workflow (Muniment's landing.md)"
@@ -2034,7 +2088,7 @@ mod tests {
 
         let mut checked = 0;
         for (kind, _) in KINDS {
-            let files = render(kind, &variables(&options(kind))).unwrap();
+            let files = render(kind, false, &variables(&options(kind))).unwrap();
             let Some(workflow) = files.get(".github/workflows/ci.yml") else {
                 continue;
             };
@@ -2080,6 +2134,9 @@ mod tests {
                 if line.starts_with(HEDGEWITCH_ACTION) {
                     return Some(tend.clone());
                 }
+                if line.starts_with(CARGO_DENY_ACTION) {
+                    return Some(CARGO_DENY.to_string());
+                }
                 line.strip_prefix("- run: ").map(str::to_string)
             })
             .filter(|run| run != "rustup toolchain install")
@@ -2105,6 +2162,11 @@ mod tests {
         Some(command.to_string())
     }
 
+    /// How an audited Rust project's workflow names cargo-deny's Action, before its pinned SHA.
+    const CARGO_DENY_ACTION: &str = "uses: EmbarkStudios/cargo-deny-action@";
+    /// The command that Action runs, given `command-arguments: licenses`, as AGENTS.md lists it.
+    const CARGO_DENY: &str = "cargo deny check licenses";
+
     /// How a workflow names Hedgewitch's Action, before its pinned SHA.
     const HEDGEWITCH_ACTION: &str = "uses: vixygrey/hedgewitch@";
     /// The command that Action runs, as AGENTS.md lists it.
@@ -2112,8 +2174,8 @@ mod tests {
 
     #[test]
     fn every_kind_with_checks_has_a_ci_workflow_that_runs_them() {
-        for (kind, _) in KINDS {
-            let files = render(kind, &variables(&options(kind))).unwrap();
+        for (kind, audited) in variants() {
+            let files = render(kind, audited, &variables(&options(kind))).unwrap();
             let workflow = files
                 .get(".github/workflows/ci.yml")
                 .unwrap_or_else(|| panic!("{kind} has no CI workflow"));
@@ -2170,8 +2232,8 @@ mod tests {
 
     #[test]
     fn a_kind_lists_its_tests_exactly_when_its_test_runner_can() {
-        for (kind, _) in KINDS {
-            let files = render(kind, &variables(&options(kind))).unwrap();
+        for (kind, audited) in variants() {
+            let files = render(kind, audited, &variables(&options(kind))).unwrap();
             // Rust's harness and Vitest list their tests; Node's runner can't.
             let can_list = files.contains_key("Cargo.toml")
                 || files
@@ -2191,6 +2253,11 @@ mod tests {
             let Some(kind) = line.trim().strip_prefix("- kind: ") else {
                 continue;
             };
+            let audited = match lines.next().unwrap().trim().strip_prefix("audited: ") {
+                Some("true") => true,
+                Some("false") => false,
+                other => panic!("{kind}: `audited:` is {other:?}, not true or false"),
+            };
             let checks = lines
                 .next()
                 .unwrap()
@@ -2205,23 +2272,38 @@ mod tests {
                 .strip_prefix("list: ")
                 .unwrap()
                 .trim_matches('"');
-            let files = render(kind, &variables(&options(kind))).unwrap();
-            // hedgewitch tend runs through its Action in a step of its own, below.
+            let files = render(kind, audited, &variables(&options(kind))).unwrap();
+            // hedgewitch tend and cargo deny run through their Actions in steps of their own.
             let commands: Vec<String> = ci_checks(&files)
                 .into_iter()
-                .filter(|command| !command.contains(TEND))
+                .filter(|command| !command.contains(TEND) && command != CARGO_DENY)
                 .collect();
-            assert_eq!(checks, commands.join(" && "), "{kind}");
+            assert_eq!(checks, commands.join(" && "), "{kind} {audited}");
             let listed = listing(&files[".github/workflows/ci.yml"]).unwrap_or_default();
-            assert_eq!(list, listed, "{kind}");
-            tested.push(kind);
+            assert_eq!(list, listed, "{kind} {audited}");
+            // A licence check in the kind's workflow is run here at the same pin.
+            let workflow_file = &files[".github/workflows/ci.yml"];
+            if let Some(deny) = workflow_file
+                .lines()
+                .map(str::trim)
+                .find(|line| line.starts_with(CARGO_DENY_ACTION))
+            {
+                assert!(
+                    workflow.lines().any(|line| line.trim() == deny),
+                    "templates.yml doesn't run {deny}"
+                );
+            }
+            tested.push((kind, audited));
         }
         tested.sort_unstable();
-        let mut expected: Vec<&str> = KINDS.iter().map(|(kind, _)| *kind).collect();
+        let mut expected: Vec<(&str, bool)> = variants().collect();
         expected.sort_unstable();
-        assert_eq!(tested, expected, "every kind is tested");
+        assert_eq!(
+            tested, expected,
+            "every kind is tested, with and without --audited"
+        );
         // Every generated project is checked by the same Hedgewitch release its workflow pins.
-        let pin = render("base", &variables(&options("base"))).unwrap()[".github/workflows/ci.yml"]
+        let pin = render("base", false, &variables(&options("base"))).unwrap()[".github/workflows/ci.yml"]
             .lines()
             .map(str::trim)
             .find(|line| line.starts_with(HEDGEWITCH_ACTION))
@@ -2239,7 +2321,7 @@ mod tests {
         // it then ignores the file without saying so (Muniment's linting-and-formatting.md). Every kind that runs
         // Prettier on the whole project turns trailing commas off for that file.
         for (kind, _) in KINDS {
-            let files = render(kind, &variables(&options(kind))).unwrap();
+            let files = render(kind, false, &variables(&options(kind))).unwrap();
             if !files.contains_key("package.json") {
                 continue;
             }
@@ -2262,7 +2344,7 @@ mod tests {
         let mut configs: Vec<(String, String)> = KINDS
             .iter()
             .filter_map(|(kind, _)| {
-                let files = render(kind, &variables(&options(kind))).unwrap();
+                let files = render(kind, false, &variables(&options(kind))).unwrap();
                 files
                     .get(".github/dependabot.yml")
                     .map(|config| (kind.to_string(), config.clone()))
@@ -2303,7 +2385,7 @@ mod tests {
         // A version Dependabot would still be waiting on must not install either, so a
         // template pinned by hand to a too-young release fails templates.yml (docs/decisions/template-checks.md).
         for (kind, _) in KINDS {
-            let files = render(kind, &variables(&options(kind))).unwrap();
+            let files = render(kind, false, &variables(&options(kind))).unwrap();
             if !files.contains_key("package.json") {
                 continue;
             }
@@ -2390,7 +2472,7 @@ mod tests {
 
     #[test]
     fn web_checks_run_stylelint_on_the_css() {
-        let files = render("web", &variables(&options("web"))).unwrap();
+        let files = render("web", false, &variables(&options("web"))).unwrap();
         assert!(files["package.json"].contains("stylelint \\\"site/**/*.css\\\""));
         assert!(files[".stylelintrc.json"].contains("stylelint-config-standard"));
         assert!(files["AGENTS.md"].contains("the CSS with stylelint"));
@@ -2398,7 +2480,7 @@ mod tests {
 
     #[test]
     fn commit_types_include_sec() {
-        let files = render("base", &variables(&options("base"))).unwrap();
+        let files = render("base", false, &variables(&options("base"))).unwrap();
         let types = files["CONTRIBUTING.md"]
             .lines()
             .find(|line| line.starts_with("- **Types:**"))
@@ -2416,7 +2498,7 @@ mod tests {
     #[test]
     fn every_kind_scans_for_secrets_at_commit_and_push() {
         for (kind, _) in KINDS {
-            let files = render(kind, &variables(&options(kind))).unwrap();
+            let files = render(kind, false, &variables(&options(kind))).unwrap();
             let config = &files[".pre-commit-config.yaml"];
             let rev = config
                 .lines()
@@ -2462,7 +2544,7 @@ mod tests {
     fn every_kind_uses_git_alone() {
         // git is the only version control tool (Muniment's version-control.md).
         for (kind, _) in KINDS {
-            for (path, content) in render(kind, &variables(&options(kind))).unwrap() {
+            for (path, content) in render(kind, false, &variables(&options(kind))).unwrap() {
                 let content = content.to_lowercase();
                 let names_jj = content
                     .split(|c: char| !c.is_ascii_alphanumeric())
@@ -2478,7 +2560,7 @@ mod tests {
         // own records live only in Muniment (Muniment's decision-records.md).
         let muniment = "https://github.com/vixygrey/muniment/blob/main/docs/decisions/";
         for (kind, _) in KINDS {
-            let files = render(kind, &variables(&options(kind))).unwrap();
+            let files = render(kind, false, &variables(&options(kind))).unwrap();
             let index = &files["docs/decisions/README.md"];
             assert!(
                 index.contains(&format!("{muniment}decision-records.md")),
@@ -2511,13 +2593,276 @@ mod tests {
         let root = std::env::temp_dir().join(format!("quickening-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let vars = variables(&options("base"));
-        let files = render("base", &vars).unwrap();
+        let files = render("base", false, &vars).unwrap();
         write_files(&root, &files).unwrap();
         assert!(root.join(".assets/BRAND.md").is_file());
         assert!(matches!(
             write_files(&root, &files),
             Err(Error::NotEmpty(_))
         ));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn audited_parses_as_a_flag() {
+        let Ok(Cli::New(plain)) = parse(&args(&["new", "sample"])) else {
+            panic!("`new sample` should parse");
+        };
+        assert!(!plain.audited);
+        let Ok(Cli::New(audited)) = parse(&args(&["new", "sample", "--audited", "--kind", "rust"]))
+        else {
+            panic!("--audited should parse");
+        };
+        assert!(audited.audited);
+        assert_eq!(audited.kind, "rust");
+        assert!(usage().contains("--audited"));
+    }
+
+    #[test]
+    fn audited_projects_get_the_profiles_drafts() {
+        for (kind, _) in KINDS {
+            let vars = variables(&options(kind));
+            let plain = render(kind, false, &vars).unwrap();
+            let audited = render(kind, true, &vars).unwrap();
+            for draft in AUDITED_DRAFTS {
+                assert!(!plain.contains_key(draft), "{kind}: {draft}");
+                assert!(
+                    audited[draft].contains("(to be written"),
+                    "{kind}: {draft} leaves nothing for a person to write"
+                );
+            }
+            // The profile starts only once a person accepts the record (Muniment's audited-profile.md).
+            assert!(
+                audited["docs/decisions/audited.md"].starts_with("---\nstatus: proposed\n"),
+                "{kind}"
+            );
+            // Its row is in the table tend generates, so the index isn't out of date.
+            assert!(
+                audited["docs/decisions/README.md"].contains("\n| [Audited](audited.md) |"),
+                "{kind}"
+            );
+        }
+    }
+
+    /// `text` without the lines from the one starting `first` up to, not including, the
+    /// next line starting `until`.
+    fn without_lines(text: &str, first: &str, until: &str) -> String {
+        let mut out = String::new();
+        let mut skipping = false;
+        for line in text.split_inclusive('\n') {
+            if line.starts_with(first) {
+                skipping = true;
+            } else if skipping && line.starts_with(until) {
+                skipping = false;
+            }
+            if !skipping {
+                out.push_str(line);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn the_audited_profile_only_adds_to_what_every_project_gets() {
+        for (kind, _) in KINDS {
+            let vars = variables(&options(kind));
+            let plain = render(kind, false, &vars).unwrap();
+            let audited = render(kind, true, &vars).unwrap();
+            let rust = *kind == "rust";
+
+            let mut added: Vec<&str> = AUDITED_DRAFTS.to_vec();
+            if rust {
+                added.push("deny.toml");
+            }
+            added.sort_unstable();
+            let new: Vec<&str> = audited
+                .keys()
+                .map(String::as_str)
+                .filter(|path| !plain.contains_key(*path))
+                .collect();
+            assert_eq!(new, added, "{kind}");
+
+            let mut expected = vec![
+                ".github/ISSUE_TEMPLATE/grievance.yml",
+                ".github/pull_request_template.md",
+                "docs/decisions/README.md",
+            ];
+            if rust {
+                expected.extend([".github/workflows/ci.yml", "AGENTS.md", "Cargo.toml"]);
+            }
+            expected.sort_unstable();
+            let changed: Vec<&str> = plain
+                .keys()
+                .map(String::as_str)
+                .filter(|path| plain[*path] != audited[*path])
+                .collect();
+            assert_eq!(changed, expected, "{kind}");
+
+            // `## AI assistance` comes right after `## Verification`, and is all that's added
+            // (Muniment's authorship-and-review.md).
+            let template = &audited[".github/pull_request_template.md"];
+            let after = template.split_once("\n## Verification\n").unwrap().1;
+            let next = after.lines().find(|line| line.starts_with("## ")).unwrap();
+            assert_eq!(next, "## AI assistance", "{kind}");
+            assert_eq!(
+                without_lines(template, "## AI assistance", "## "),
+                plain[".github/pull_request_template.md"],
+                "{kind}"
+            );
+
+            // An optional Requirements affected field, last (Muniment's defect-traceability.md).
+            let grievance = &audited[".github/ISSUE_TEMPLATE/grievance.yml"];
+            let field = grievance
+                .strip_prefix(plain[".github/ISSUE_TEMPLATE/grievance.yml"].trim_end())
+                .unwrap_or_else(|| panic!("{kind}: the grievance form changes before its end"));
+            assert!(field.contains("label: Requirements affected\n"), "{kind}");
+            assert!(!field.contains("required: true"), "{kind}");
+
+            // The index gains the audited record's row and loses its "no records" line.
+            let index: String = audited["docs/decisions/README.md"]
+                .split_inclusive('\n')
+                .filter(|line| !line.starts_with('|'))
+                .collect();
+            assert_eq!(
+                index,
+                plain["docs/decisions/README.md"].replace("No decision records yet.\n", ""),
+                "{kind}"
+            );
+
+            if rust {
+                assert!(audited["Cargo.toml"].contains("\npublish = false\n"));
+                let manifest: String = audited["Cargo.toml"]
+                    .split_inclusive('\n')
+                    .filter(|line| !line.starts_with('#') && *line != "publish = false\n")
+                    .collect();
+                assert_eq!(manifest, plain["Cargo.toml"]);
+
+                let agents: String = audited["AGENTS.md"]
+                    .split_inclusive('\n')
+                    .filter(|line| !line.contains("cargo deny") && !line.contains("cargo-deny"))
+                    .collect::<String>()
+                    .replace("Run all five", "Run all four");
+                assert_eq!(agents, plain["AGENTS.md"]);
+
+                let workflow = &audited[".github/workflows/ci.yml"];
+                assert!(workflow.contains(&format!("        {CARGO_DENY_ACTION}")));
+                assert!(workflow.contains("          command-arguments: licenses\n"));
+                assert_eq!(
+                    without_lines(
+                        workflow,
+                        "      - name: Check dependencies' licences",
+                        "      - "
+                    ),
+                    plain[".github/workflows/ci.yml"]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn audited_rust_projects_allow_exactly_muniments_licences() {
+        // Muniment's licence-policy.md, which deny.toml allows exactly, unused entries included.
+        const ALLOWED: [&str; 11] = [
+            "MIT",
+            "Apache-2.0",
+            "Apache-2.0 WITH LLVM-exception",
+            "BSD-2-Clause",
+            "BSD-3-Clause",
+            "ISC",
+            "Zlib",
+            "Unicode-3.0",
+            "MPL-2.0",
+            "BlueOak-1.0.0",
+            "CDLA-Permissive-2.0",
+        ];
+        let files = render("rust", true, &variables(&options("rust"))).unwrap();
+        let deny = &files["deny.toml"];
+        let list = deny
+            .split_once("\nallow = [\n")
+            .and_then(|(_, rest)| rest.split_once("\n]\n"))
+            .unwrap()
+            .0;
+        let allowed: Vec<&str> = list
+            .lines()
+            .map(|line| line.trim().trim_end_matches(',').trim_matches('"'))
+            .collect();
+        assert_eq!(allowed, ALLOWED);
+        assert!(deny.contains("\nunused-allowed-license = \"allow\"\n"));
+        // The project's own crate is left out, which cargo-deny does only for unpublished ones.
+        assert!(deny.contains("\n[licenses.private]\nignore = true\n"));
+        assert!(files["Cargo.toml"].contains("\npublish = false\n"));
+    }
+
+    #[test]
+    fn audited_projects_are_told_to_finish_their_drafts() {
+        let mut options = options("rust");
+        let plain = next_steps(&options);
+        options.audited = true;
+        let steps = next_steps(&options);
+        assert_eq!(steps.len(), plain.len() + 2);
+        assert!(
+            steps
+                .iter()
+                .any(|step| AUDITED_DRAFTS.iter().all(|draft| step.contains(draft)))
+        );
+        assert!(steps.iter().any(|step| step.contains("quickening#145")));
+        assert!(
+            creation_report(&options, Path::new("sample"), &[], &[]).contains("(rust, audited)")
+        );
+    }
+
+    #[test]
+    fn profile_layers_are_the_profile_or_the_profile_for_a_kind() {
+        let real = Path::new(env!("CARGO_MANIFEST_DIR")).join("templates");
+        let kinds = layout::kinds(&real).unwrap();
+        assert_eq!(
+            layout::profile_layers(&real, &kinds).unwrap(),
+            ["_profiles/audited", "_profiles/audited-rust"]
+        );
+
+        let root = std::env::temp_dir().join(format!("quickening-profiles-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for kind in ["base", "rust"] {
+            fs::create_dir_all(root.join(kind)).unwrap();
+            fs::write(root.join(kind).join(layout::KIND_FILE), kind).unwrap();
+        }
+        let profiles = root.join(layout::PROFILES_DIR);
+        let kinds = layout::kinds(&root).unwrap();
+        assert!(layout::profile_layers(&root, &kinds).unwrap().is_empty());
+
+        fs::create_dir_all(profiles.join("audited")).unwrap();
+        fs::create_dir_all(profiles.join("audited-rust")).unwrap();
+        // The profiles folder is never offered as a kind.
+        let kinds = layout::kinds(&root).unwrap();
+        let names: Vec<&str> = kinds.iter().map(|kind| kind.name.as_str()).collect();
+        assert_eq!(names, ["base", "rust"]);
+        assert_eq!(
+            layout::profile_layers(&root, &kinds).unwrap(),
+            ["_profiles/audited", "_profiles/audited-rust"]
+        );
+
+        for name in ["audited-go", "Strict", "strict", "audited-"] {
+            fs::create_dir_all(profiles.join(name)).unwrap();
+            let error = layout::profile_layers(&root, &kinds).unwrap_err();
+            assert!(
+                error.contains("can't be a profile layer"),
+                "{name}: {error}"
+            );
+            fs::remove_dir_all(profiles.join(name)).unwrap();
+        }
+        fs::write(profiles.join("stray.md"), "").unwrap();
+        assert!(
+            layout::profile_layers(&root, &kinds)
+                .unwrap_err()
+                .contains("can't be a profile layer")
+        );
+        fs::remove_file(profiles.join("stray.md")).unwrap();
+        fs::write(profiles.join("audited").join(layout::KIND_FILE), "x").unwrap();
+        assert!(
+            layout::profile_layers(&root, &kinds)
+                .unwrap_err()
+                .contains("is not a kind")
+        );
         fs::remove_dir_all(&root).unwrap();
     }
 }

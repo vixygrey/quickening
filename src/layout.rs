@@ -4,6 +4,8 @@
 //! kind's one-line summary. `base` must exist, and it is always listed first (docs/decisions/templates.md).
 //! `templates/_layers/` holds shared layers, never offered as kinds; a kind names the ones
 //! it builds on, in order, in `_layers.md` (docs/decisions/templates.md).
+//! `templates/_profiles/` holds the layers `--audited` adds after the kind: `audited`, then
+//! `audited-<kind>` where one exists (docs/decisions/audited-projects.md).
 //! Quickening's own `rust-toolchain.toml` sets the Rust release new projects start on
 //! (docs/decisions/rust-kind.md).
 
@@ -18,6 +20,12 @@ pub const LAYERS_FILE: &str = "_layers.md";
 
 /// The folder in `templates/` that holds shared layers.
 pub const LAYERS_DIR: &str = "_layers";
+
+/// The folder in `templates/` that holds the profile layers `--audited` adds.
+pub const PROFILES_DIR: &str = "_profiles";
+
+/// The one profile, and the prefix of its kind-specific layers, `audited-<kind>`.
+pub const AUDITED: &str = "audited";
 
 /// The kind every other kind is layered on top of.
 pub const BASE: &str = "base";
@@ -152,7 +160,7 @@ pub fn kinds(root: &Path) -> Result<Vec<Kind>, String> {
             .and_then(|name| name.to_str())
             .ok_or_else(|| format!("{} is not a UTF-8 name.", path.display()))?
             .to_string();
-        if name == LAYERS_DIR && path.is_dir() {
+        if (name == LAYERS_DIR || name == PROFILES_DIR) && path.is_dir() {
             continue;
         }
         if !path.is_dir() {
@@ -216,6 +224,53 @@ pub fn kinds(root: &Path) -> Result<Vec<Kind>, String> {
     }
     kinds.sort_by(|a, b| (a.name != BASE, &a.name).cmp(&(b.name != BASE, &b.name)));
     Ok(kinds)
+}
+
+/// The profile layers in `root/_profiles/`, which may be absent: `audited`, and
+/// `audited-<kind>` for any of `kinds`, each a folder that is neither a kind nor builds on
+/// other layers (docs/decisions/templates.md).
+pub fn profile_layers(root: &Path, kinds: &[Kind]) -> Result<Vec<String>, String> {
+    let dir = root.join(PROFILES_DIR);
+    if !dir.exists() {
+        return Ok(Vec::new());
+    }
+    let entries =
+        fs::read_dir(&dir).map_err(|e| format!("Could not read {}: {e}", dir.display()))?;
+    let mut layers = Vec::new();
+    for entry in entries {
+        let path = entry
+            .map_err(|e| format!("Could not read {}: {e}", dir.display()))?
+            .path();
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| format!("{} is not a UTF-8 name.", path.display()))?
+            .to_string();
+        let for_a_kind = name
+            .strip_prefix(AUDITED)
+            .and_then(|rest| rest.strip_prefix('-'))
+            .is_some_and(|kind| kinds.iter().any(|k| k.name == kind));
+        if !path.is_dir() || (name != AUDITED && !for_a_kind) {
+            return Err(format!(
+                "{} can't be a profile layer: every entry in {} must be a folder named \
+                 `{AUDITED}`, or `{AUDITED}-<kind>` for a kind in templates/.",
+                path.display(),
+                dir.display()
+            ));
+        }
+        for reserved in [KIND_FILE, LAYERS_FILE] {
+            if path.join(reserved).exists() {
+                return Err(format!(
+                    "{} has a {reserved}, but a profile layer is not a kind and builds on no \
+                     other layer. Remove it.",
+                    path.display()
+                ));
+            }
+        }
+        layers.push(format!("{PROFILES_DIR}/{name}"));
+    }
+    layers.sort();
+    Ok(layers)
 }
 
 /// The Rust release in a `rust-toolchain.toml`, as (full release, major and minor):

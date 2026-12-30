@@ -1,0 +1,26 @@
+# The licences every dependency must be under: exactly Muniment's allow-list
+# (https://github.com/vixygrey/muniment/blob/main/docs/decisions/licence-policy.md).
+# A licence joins only once that record lists it. An exception names one crate and
+# version, with a comment giving the reason and a link to an open issue.
+[licenses]
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "Unicode-3.0",
+  "MPL-2.0",
+  "BlueOak-1.0.0",
+  "CDLA-Permissive-2.0",
+]
+# The whole list, whether or not a dependency uses each licence yet.
+unused-allowed-license = "allow"
+exceptions = []
+
+# The project's own crate isn't checked: it is unpublished (Cargo.toml) until its
+# licence is chosen.
+[licenses.private]
+ignore = true
