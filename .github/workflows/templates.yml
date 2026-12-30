@@ -101,7 +101,7 @@ jobs:
           "$RUNNER_TEMP/actionlint"
       - name: Install Node and pnpm at the versions the project's mise.toml names
         if: matrix.kind != 'rust' && matrix.kind != 'base'
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           working_directory: generated/${{ matrix.kind }}
       - name: Install the project's packages
@@ -127,7 +127,7 @@ jobs:
       # An audited project's drafts fail it, which the next step requires.
       - name: Check the project's decision records and specs with hedgewitch tend
         continue-on-error: ${{ matrix.audited }}
-        uses: vixygrey/hedgewitch@5705966be19afe39f4d010b7019aa8952e240ace # v0.5.0
+        uses: vixygrey/hedgewitch@3fca289103616043abb3a4e5683daa3d19090a1b # v0.6.1
         with:
           directory: generated/${{ matrix.kind }}
           tests: ${{ matrix.list != '' && format('{0}/tests.txt', runner.temp) || '' }}
@@ -184,7 +184,7 @@ jobs:
       - name: Build Quickening
         run: cargo build --locked
       - name: Install rumdl
-        uses: rvben/rumdl@237760b9734bb27a55594226f9a5aa91eeb33d90 # v0.4.2
+        uses: rvben/rumdl@205caedb219a954402c061503bf9402bf0d90d8b # v0.4.3
         with:
           # The release the action's tag names. Dependabot moves only the SHA, so a
           # test fails its update until this matches the new tag.
